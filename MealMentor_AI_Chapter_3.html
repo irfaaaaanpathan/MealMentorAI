@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MealMentor AI - Chapter 3: Requirements and Analysis</title>
+<style>
+  @page {
+    size: A4;
+    margin: 0.8in 0.9in 0.8in 1.25in;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10.5pt;
+    line-height: 1.35;
+    color: #000;
+    background: #fff;
+  }
+  
+  .chapter-header {
+    text-align: center;
+    margin-top: 4pt;
+    margin-bottom: 12pt;
+  }
+  .chapter-number {
+    font-size: 14pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 2pt;
+  }
+  .chapter-title {
+    font-size: 15pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  h2 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 10pt;
+    margin-bottom: 4pt;
+    color: #000;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 10.5pt;
+    font-weight: bold;
+    margin-top: 8pt;
+    margin-bottom: 3pt;
+    color: #000;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h4 {
+    font-size: 10pt;
+    font-weight: bold;
+    font-style: italic;
+    margin-top: 6pt;
+    margin-bottom: 2pt;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p {
+    text-align: justify;
+    margin-bottom: 4.5pt;
+    text-indent: 18pt;
+    orphans: 2;
+    widows: 2;
+  }
+
+  p.no-indent {
+    text-indent: 0;
+  }
+
+  ul, ol {
+    margin-left: 22pt;
+    margin-bottom: 4.5pt;
+  }
+
+  li {
+    margin-bottom: 2.5pt;
+    text-align: justify;
+  }
+
+  .table-box {
+    margin-top: 5pt;
+    margin-bottom: 7pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .table-title {
+    font-size: 9.5pt;
+    font-weight: bold;
+    margin-bottom: 3pt;
+    text-align: left;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+    line-height: 1.25;
+  }
+
+  th, td {
+    border: 1px solid #000;
+    padding: 3.5pt 5pt;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background-color: #f2f2f2;
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 8pt;
+  }
+
+  .figure-box {
+    text-align: center;
+    margin: 8pt 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .figure-box img {
+    max-width: 98%;
+    height: auto;
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+  }
+
+  .figure-caption {
+    font-size: 9.5pt;
+    font-weight: bold;
+    font-style: italic;
+    margin-top: 4pt;
+    color: #111;
+  }
+
+  .page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: CHAPTER HEADER, 3.1 PROBLEM DEFINITION -->
+<div class="chapter-header">
+  <div class="chapter-number">CHAPTER 3</div>
+  <div class="chapter-title">REQUIREMENTS AND ANALYSIS</div>
+</div>
+
+<h2>3.1 Problem Definition</h2>
+<p>Maintaining optimal nutritional health is essential for preventing and managing lifestyle diseases such as Type-2 diabetes, hypertension, cardiovascular conditions, obesity, and gastrointestinal disorders. In India and worldwide, millions of individuals struggle with maintaining a balanced diet due to busy urban lifestyles, lack of nutritional knowledge, and the sheer inconvenience of conventional dietary tracking methods.</p>
+
+<p>Traditional food tracking applications rely heavily on manual text logging. Users must search through extensive databases containing thousands of food items, manually select portion sizes in unfamiliar measurement units (e.g., fluid ounces, dry ounces, grams), and manually calculate aggregated macronutrients. This manual paradigm creates extreme friction. Medical research and behavioral studies indicate that over 60% of users abandon traditional dietary logging apps within the first two weeks due to "logging fatigue" and user interface exhaustion. Furthermore, self-reported portion estimates are notoriously inaccurate, frequently underestimating calorie intake by 20% to 50%.</p>
+
+<p>Another fundamental limitation in the current digital health ecosystem is the complete isolation of clinical diagnostics from daily dietary decisions. When individuals undergo diagnostic blood tests—such as fasting blood glucose, HbA1c, lipid profiles, liver function, or vitamin panels—the resulting medical reports remain trapped in static PDF documents or printed paper slips. Existing fitness applications do not incorporate these clinical biomarkers into their recommendation logic. A user with elevated triglycerides or pre-diabetic blood glucose levels receives the exact same generic diet tips as a healthy athletic user.</p>
+
+<p>Consulting professional clinical dietitians and nutritionists provides tailored guidance, but personal consultations cost between ₹500 and ₹2,500 per visit, making continuous expert dietary oversight financially inaccessible to the broader public.</p>
+
+<p>The <strong>MealMentor AI</strong> project directly addresses these challenges by developing an intelligent, AI-powered mobile nutrition ecosystem. By leveraging cutting-edge Multimodal Artificial Intelligence, computer vision, and Large Language Models (LLMs), MealMentor AI transforms food logging from a tedious manual chore into a seamless, one-tap visual interaction while bridging the divide between diagnostic medical biomarkers and personalized daily meal choices.</p>
+
+<p class="no-indent"><strong>The main problems identified for the system are:</strong></p>
+<ul>
+  <li><strong>Friction and Fatigue in Manual Food Logging:</strong> Searching text databases and guessing weights creates high cognitive load, resulting in over 60% early user abandonment.</li>
+  <li><strong>Inaccurate Caloric and Portion Self-Reporting:</strong> Manual estimation of composite cooked meals (especially complex Indian dishes like curries, thalis, and biryanis) leads to severe inaccuracies.</li>
+  <li><strong>Clinical Diagnostic Disconnect:</strong> Medical lab reports (HbA1c, lipid profile, thyroid, glucose) remain isolated and are never integrated into daily dietary choices.</li>
+  <li><strong>Prohibitive Cost of Professional Dietitians:</strong> Continuous personalized guidance from certified nutritionists is financially out of reach for a majority of citizens.</li>
+  <li><strong>Lack of Real-Time Contextual Adaptation:</strong> Generic apps provide static calorie numbers without considering a user's real-time remaining calorie budget, allergies, or specific health conditions.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<!-- PAGE 2: 3.2 REQUIREMENT SPECIFICATION (FUNCTIONAL & NON-FUNCTIONAL) -->
+<h2>3.2 Requirement Specification</h2>
+<p>The requirement specification defines the complete operational functions, performance criteria, and quality benchmarks of the MealMentor AI application. These requirements are divided into functional requirements and non-functional requirements based on the proposed scope of the system.</p>
+
+<h3>3.2.1 Functional Requirements</h3>
+<ul>
+  <li>The system shall provide secure user registration, salted cryptographic login, and token-based session persistence using JSON Web Tokens (JWT).</li>
+  <li>The system shall allow users to configure demographic parameters (age, biological sex, height, weight), physical activity levels, dietary preferences (vegetarian, vegan, keto, Jain), food allergies, and clinical conditions (diabetes, hypertension, hyperlipidemia).</li>
+  <li>The system shall enable users to capture high-resolution food photographs using the native mobile camera or select existing images from the device gallery.</li>
+  <li>The system shall utilize multimodal foundation models (Azure OpenAI GPT-4o / Gemini Flash) to recognize composite food items, multi-ingredient thalis, and beverages from uploaded photographs.</li>
+  <li>The system shall automatically estimate portion quantities (in grams and standard servings) and compute total calories, protein, carbohydrates, fats, dietary fiber, and micronutrients.</li>
+  <li>The system shall allow users to confirm, edit, and categorize meals (Breakfast, Lunch, Dinner, Snack) into an encrypted persistent relational database.</li>
+  <li>The system shall compute personalized Basal Metabolic Rate (BMR) and Total Daily Energy Expenditure (TDEE) using the Mifflin-St Jeor equation, dynamically recalculating remaining daily calorie and macronutrient budgets upon each meal logged.</li>
+  <li>The system shall allow users to upload diagnostic health reports (PDFs/images), automatically extracting critical clinical biomarkers (fasting glucose, HbA1c, LDL/HDL cholesterol, Vitamin D3, serum creatinine) into structured JSON data.</li>
+  <li>The system shall provide an interactive conversational AI interface capable of answering dietary queries by dynamically combining the user's medical profile, diagnostic lab markers, and current day's consumed nutrition.</li>
+  <li>The system shall render interactive SVG charts (donut macro rings, 7-day calorie trend lines, weekly radar charts) illustrating nutritional intake over daily, weekly, and monthly periods.</li>
+  <li>The mobile client shall communicate with the cloud backend through secure, versioned RESTful API endpoints utilizing JSON payloads and multipart stream transfers.</li>
+</ul>
+
+<h3>3.2.2 Non-Functional Requirements</h3>
+<ul>
+  <li><strong>Usability:</strong> The interface should be intuitive and modern with responsive touch targets, tactile squircle cards, and minimal text entry to ensure seamless usability across diverse demographics.</li>
+  <li><strong>Performance:</strong> Visual food recognition and nutrient extraction should respond within 2.5 to 3.5 seconds; local database queries and dashboard charts should render in under 300 milliseconds.</li>
+  <li><strong>Reliability:</strong> The system should employ robust error handling, schema validators, and fallback mechanisms to gracefully handle invalid image formats, API rate limits, or network timeouts without causing the client to crash.</li>
+  <li><strong>Security:</strong> All network communication must be secured over HTTPS with TLS 1.3 encryption. Passwords must be hashed using salted Bcrypt, and clinical lab reports must be restricted through strict per-user authorization checks.</li>
+  <li><strong>Scalability:</strong> The Node.js Express backend and PostgreSQL database with connection pooling must support high concurrency, allowing simultaneous image uploads and inference calls.</li>
+  <li><strong>Maintainability:</strong> The application shall maintain clear architectural separation between frontend React Native components, backend API controllers, and database models.</li>
+  <li><strong>Compatibility:</strong> The client application should run smoothly across modern Android smartphones running Android OS 10.0 (API Level 29) and higher.</li>
+  <li><strong>Network Requirement:</strong> An active internet connection is required for online AI visual recognition, chat interactions, and cloud synchronization, with offline caching for viewing past meal history.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<!-- PAGE 3: 3.3 PLANNING AND SCHEDULING & TABLE 3.1 -->
+<h2>3.3 Planning and Scheduling</h2>
+<p>Planning is required to develop MealMentor AI in a structured and organized manner. The project is divided into distinct activities so that requirements, design, frontend and backend development, AI prompt engineering, testing, and deployment can be executed systematically.</p>
+
+<h3>3.3.1 Project Planning Process</h3>
+<ul>
+  <li><strong>Requirement Analysis:</strong> Identify dietary tracking challenges, clinical diagnostics integration gaps, and define operational specifications.</li>
+  <li><strong>Technology Selection:</strong> Select React Native (Expo) for mobile frontend, Node.js and Express.js for backend APIs, PostgreSQL with pgvector for relational and vector storage, and Azure OpenAI / Gemini Flash for multimodal inference.</li>
+  <li><strong>System Design:</strong> Prepare system architecture, UML use case, activity, sequence, and entity relationship diagrams, along with database schemas.</li>
+  <li><strong>Frontend Development:</strong> Implement screens, camera viewfinders, navigation stacks, and interactive SVG charts using React Native.</li>
+  <li><strong>Backend & Database Development:</strong> Develop REST APIs, JWT authentication, multipart image upload pipelines, and PostgreSQL database schemas.</li>
+  <li><strong>AI Pipeline Integration:</strong> Develop and fine-tune multimodal prompts for food recognition, portion size estimation, medical report OCR, and conversational context assembly.</li>
+  <li><strong>Testing & Validation:</strong> Test functional user flows, benchmark food recognition accuracy across diverse cuisines, and address edge cases.</li>
+  <li><strong>Deployment & Documentation:</strong> Deploy backend to Microsoft Azure, generate production Android APK binaries, and prepare the formal academic project documentation.</li>
+</ul>
+
+<h3>3.3.2 Scheduling Process</h3>
+<p>The development schedule is organized into distinct phases across a 20-week timeframe to ensure that all deliverables are completed within the academic calendar.</p>
+
+<div class="table-box">
+  <div class="table-title">Table 3.1: Project Planning and Scheduling</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Activity</th>
+        <th style="width: 44%;">Main Work</th>
+        <th style="width: 14%;">Stage</th>
+        <th style="width: 18%;">Timeline</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Requirement Analysis</strong></td>
+        <td>Problem identification, user surveys, functional & non-functional specifications</td>
+        <td>Initial</td>
+        <td>Weeks 1 – 2</td>
+      </tr>
+      <tr>
+        <td><strong>Technology Survey</strong></td>
+        <td>Evaluation of mobile frameworks, backend runtimes, databases, and AI models</td>
+        <td>Initial</td>
+        <td>Weeks 2 – 3</td>
+      </tr>
+      <tr>
+        <td><strong>System Design</strong></td>
+        <td>UML diagrams (Use Case, Activity, Sequence, ERD), database schema definition</td>
+        <td>Design</td>
+        <td>Weeks 3 – 4</td>
+      </tr>
+      <tr>
+        <td><strong>Environment Setup</strong></td>
+        <td>Azure PostgreSQL Flexible Server, Blob Storage, Expo SDK client setup</td>
+        <td>Development</td>
+        <td>Weeks 4 – 5</td>
+      </tr>
+      <tr>
+        <td><strong>Frontend Development</strong></td>
+        <td>React Native screens (Dashboard, Camera Scanner, Journal, Chat, Reports)</td>
+        <td>Development</td>
+        <td>Weeks 5 – 10</td>
+      </tr>
+      <tr>
+        <td><strong>Backend Development</strong></td>
+        <td>Node.js & Express REST APIs, JWT authentication, Multer file upload handlers</td>
+        <td>Development</td>
+        <td>Weeks 6 – 11</td>
+      </tr>
+      <tr>
+        <td><strong>Multimodal AI Pipelines</strong></td>
+        <td>Vision prompt engineering, portion estimation, lab report OCR parser</td>
+        <td>Development</td>
+        <td>Weeks 9 – 14</td>
+      </tr>
+      <tr>
+        <td><strong>Analytics & Charts</strong></td>
+        <td>Aggregation engine, daily summaries rollup, interactive SVG chart kits</td>
+        <td>Development</td>
+        <td>Weeks 12 – 15</td>
+      </tr>
+      <tr>
+        <td><strong>Testing & Validation</strong></td>
+        <td>Functional testing, food recognition accuracy verification, error resilience</td>
+        <td>Testing</td>
+        <td>Weeks 16 – 18</td>
+      </tr>
+      <tr>
+        <td><strong>Cloud Deployment</strong></td>
+        <td>Azure App Service deployment, EAS Android APK build generation</td>
+        <td>Final</td>
+        <td>Weeks 18 – 19</td>
+      </tr>
+      <tr>
+        <td><strong>Documentation</strong></td>
+        <td>Academic report compilation, screenshot integration, viva presentation</td>
+        <td>Final</td>
+        <td>Weeks 19 – 20</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 4: 3.3.3 GANTT CHART (FIG 3.1) -->
+<h3>3.3.3 Techniques Used for Scheduling: Gantt Chart (Bar Chart)</h3>
+<p>A Gantt chart is utilized to visually represent the project schedule and activity dependencies across the 20-week implementation period. It highlights the major development phases, indicating overlapping engineering intervals where frontend and backend components are built concurrently alongside iterative AI prompt tuning cycles.</p>
+
+<div class="figure-box">
+  <img src="diagrams/fig_3_1_gantt_chart.png" alt="Figure 3.1: Gantt Chart for MealMentor AI Project">
+  <div class="figure-caption">Fig 3.1: Gantt Chart for MealMentor AI Project (20 Weeks / 9 Phases)</div>
+</div>
+
+<p>As illustrated in Figure 3.1, foundational modules such as environment setup and user authentication precede core feature development. Frontend UI development and backend API services progress in parallel, converging during the integration of multimodal AI vision pipelines and conversational dietitian modules.</p>
+
+<div class="page-break"></div>
+
+<!-- PAGE 5: 3.4 SOFTWARE & 3.5 HARDWARE REQUIREMENTS -->
+<h2>3.4 Software Requirements</h2>
+<p>The software environment comprises the development tools, runtime dependencies, and client-side operating environments necessary to build, test, and execute the MealMentor AI platform.</p>
+
+<h3>3.4.1 Developer-Side</h3>
+<ul>
+  <li><strong>Operating System:</strong> Microsoft Windows 11 (64-bit), macOS Sonoma, or Ubuntu Linux 22.04 LTS.</li>
+  <li><strong>Integrated Development Environment (IDE):</strong> Visual Studio Code with ESLint, Prettier, and React Native tools.</li>
+  <li><strong>Frontend Framework & SDK:</strong> React Native (v0.74+) with Expo SDK (v51.0+).</li>
+  <li><strong>Backend Runtime & Framework:</strong> Node.js (version 20.x LTS) with Express.js (v4.19+).</li>
+  <li><strong>Database Management System:</strong> PostgreSQL 15+ with pgvector extension enabled.</li>
+  <li><strong>Cloud & AI Foundation Services:</strong> Microsoft Azure (App Service, Blob Storage, PostgreSQL Flexible Server), Azure OpenAI Service / Google AI Studio (Gemini Flash).</li>
+  <li><strong>Package Manager & Testing:</strong> npm (v10+), Postman API Client, Git version control.</li>
+</ul>
+
+<h3>3.4.2 Client-Side</h3>
+<ul>
+  <li><strong>Target Platform:</strong> Android OS 10.0 (API Level 29) or higher.</li>
+  <li><strong>Runtime Application:</strong> Standalone MealMentor AI Android APK package.</li>
+  <li><strong>Device Permissions:</strong> Camera access for food photography, storage read/write for health reports, internet access for cloud API communication.</li>
+</ul>
+
+<h2>3.5 Hardware Requirements</h2>
+<p>MealMentor AI relies on a modern client-server architecture where heavy computer vision and multimodal reasoning are offloaded to cloud foundation models. Therefore, the system does not require specialized physical sensors, wearable chips, or local GPU accelerators on client smartphones.</p>
+
+<h3>3.5.1 Developer-Side</h3>
+<div class="table-box">
+  <div class="table-title">Table 3.2: Developer-Side Hardware Requirements</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Component</th>
+        <th style="width: 35%;">Minimum Requirement</th>
+        <th style="width: 40%;">Recommended Requirement</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Computer System</strong></td>
+        <td>Standard Laptop or Desktop PC</td>
+        <td>Modern Multi-Core Workstation</td>
+      </tr>
+      <tr>
+        <td><strong>Processor (CPU)</strong></td>
+        <td>Intel Core i5 (8th Gen) or AMD Ryzen 5</td>
+        <td>Intel Core i7/i9 (12th Gen+) or Apple Silicon M-Series</td>
+      </tr>
+      <tr>
+        <td><strong>RAM</strong></td>
+        <td>8 GB DDR4</td>
+        <td>16 GB or 32 GB DDR4/DDR5</td>
+      </tr>
+      <tr>
+        <td><strong>Storage</strong></td>
+        <td>256 GB SSD with 20 GB free space</td>
+        <td>512 GB NVMe SSD with 50 GB free space</td>
+      </tr>
+      <tr>
+        <td><strong>Network</strong></td>
+        <td>10 Mbps stable internet connection</td>
+        <td>50+ Mbps high-speed broadband</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>3.5.2 Client-Side</h3>
+<div class="table-box">
+  <div class="table-title">Table 3.3: Client-Side Hardware Requirements</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Component</th>
+        <th style="width: 35%;">Minimum Requirement</th>
+        <th style="width: 40%;">Recommended Requirement</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Device</strong></td>
+        <td>Android Smartphone or Tablet</td>
+        <td>Modern Android Smartphone</td>
+      </tr>
+      <tr>
+        <td><strong>Processor</strong></td>
+        <td>1.6 GHz Quad-Core ARM Processor</td>
+        <td>2.2 GHz+ Octa-Core Processor</td>
+      </tr>
+      <tr>
+        <td><strong>RAM</strong></td>
+        <td>3 GB RAM</td>
+        <td>4 GB to 8 GB RAM</td>
+      </tr>
+      <tr>
+        <td><strong>Camera</strong></td>
+        <td>5 Megapixel camera</td>
+        <td>12 Megapixel or higher with autofocus</td>
+      </tr>
+      <tr>
+        <td><strong>Storage</strong></td>
+        <td>100 MB free device storage</td>
+        <td>250 MB free storage for cache & reports</td>
+      </tr>
+      <tr>
+        <td><strong>Network</strong></td>
+        <td>Stable 3G / 4G cellular data</td>
+        <td>4G LTE, 5G, or stable Wi-Fi connection</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 6: 3.6 PRELIMINARY PRODUCT DESCRIPTION & 3.7 CONCEPTUAL MODELS -->
+<h2>3.6 Preliminary Product Description</h2>
+<p>MealMentor AI is designed as a comprehensive, intelligent mobile nutrition platform that guides users from meal photography to real-time dietary adaptation through interconnected functional modules:</p>
+<ul>
+  <li><strong>Authentication & Profile Setup:</strong> Provides secure registration and captures demographic metrics, health goals, dietary preferences, and pre-existing clinical conditions.</li>
+  <li><strong>Camera & Visual Scanning:</strong> Captures live food photographs with autofocus and grid alignment, transmitting compressed image streams to the backend.</li>
+  <li><strong>Multimodal Food Recognition & Nutrient Extraction:</strong> Deploys multimodal AI foundation models to segment food items, estimate portion sizes, and calculate calories, protein, carbs, and fats.</li>
+  <li><strong>Meal Confirmation & Nutritional Journal:</strong> Allows users to review, fine-tune portion estimates, and save confirmed meals into the encrypted database.</li>
+  <li><strong>Live Calorie & Macro Budgeting:</strong> Maintains dynamic daily tallies against personalized BMR/TDEE targets, updating radial progress rings.</li>
+  <li><strong>Clinical Lab Report OCR & Parsing:</strong> Extracts diagnostic biomarkers (HbA1c, glucose, lipid profile) from uploaded medical PDF reports into structured clinical JSON.</li>
+  <li><strong>Context-Aware AI Dietitian:</strong> Hosts a conversational AI assistant that analyzes the user's real-time calorie deficit, medical conditions, and bloodwork to provide tailored dietary advice.</li>
+  <li><strong>Interactive Analytics & Progress Tracking:</strong> Renders SVG line charts, donut rings, and radar plots illustrating long-term nutritional compliance.</li>
+</ul>
+
+<h2>3.7 Conceptual Models</h2>
+
+<h3>3.7.1 Software Development Life Cycle (SDLC)</h3>
+<p>The Software Development Life Cycle describes the systematic stages involved in developing MealMentor AI:</p>
+<ul>
+  <li><strong>Planning:</strong> Identifying the clinical gap in manual diet tracking, reviewing literature, and establishing feasibility.</li>
+  <li><strong>Requirement Analysis:</strong> Defining functional specifications, performance benchmarks, and non-functional requirements.</li>
+  <li><strong>System Design:</strong> Preparing system architecture, database schemas, UML diagrams, and UI wireframes.</li>
+  <li><strong>Development:</strong> Implementing frontend React Native screens, Express.js backend services, and AI vision prompts.</li>
+  <li><strong>Testing:</strong> Verifying user flows, testing food recognition accuracy across diverse cuisines, and error handling.</li>
+  <li><strong>Deployment:</strong> Deploying the backend on Microsoft Azure App Service and compiling the Android APK.</li>
+  <li><strong>Maintenance:</strong> Monitoring API latency, auditing model accuracy, and incorporating user feedback.</li>
+</ul>
+
+<h3>3.7.2 Agile Model</h3>
+<p>The Agile Scrum methodology is chosen as the conceptual development model for MealMentor AI. Because multimodal AI systems involve iterative prompt engineering, changing model responses, and continuous UI refinement, traditional Waterfall approaches are too rigid.</p>
+<ul>
+  <li><strong>Incremental Development:</strong> Core modules (authentication, camera capture, meal logging) are built in early sprints, followed by complex multimodal vision and AI dietitian modules.</li>
+  <li><strong>Continuous Testing:</strong> AI prompts and image recognition accuracy are continuously benchmarked against test dishes after each sprint.</li>
+  <li><strong>Adaptive Prompt Tuning:</strong> Nutritional prompts and clinical OCR rules can be updated without disrupting core backend services.</li>
+</ul>
+
+<div class="figure-box">
+  <img src="diagrams/fig_3_2_agile_model.png" alt="Figure 3.2: Agile Scrum Development Lifecycle for MealMentor AI">
+  <div class="figure-caption">Fig 3.2: Agile Scrum Development Lifecycle for MealMentor AI</div>
+</div>
+
+</body>
+</html>

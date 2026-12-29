@@ -6,6 +6,7 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
@@ -20,7 +21,7 @@ const DAYS = [
   { day: 'TODAY', date: '18', active: true },
 ];
 
-export default function MealHistoryScreen({ meals = [], onNavigateToScan }) {
+export default function MealHistoryScreen({ meals = [], onNavigateToScan, onDeleteMeal }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDay, setSelectedDay] = useState('18');
 
@@ -151,6 +152,24 @@ export default function MealHistoryScreen({ meals = [], onNavigateToScan }) {
               protein={meal.protein}
               carbs={meal.carbs}
               fat={meal.fat}
+              onPress={() => {
+                Alert.alert(
+                  meal.title || 'Meal Details',
+                  `Type: ${meal.mealType || 'Meal'}\nCalories: ${meal.calories || 0} kcal\nProtein: ${meal.protein || 0}g\nCarbohydrates: ${meal.carbs || 0}g\nFat: ${meal.fat || 0}g`,
+                  [
+                    { text: 'Close', style: 'cancel' },
+                    ...(onDeleteMeal
+                      ? [
+                          {
+                            text: 'Delete Meal',
+                            style: 'destructive',
+                            onPress: () => onDeleteMeal(meal.id),
+                          },
+                        ]
+                      : []),
+                  ]
+                );
+              }}
             />
           ))
         )}

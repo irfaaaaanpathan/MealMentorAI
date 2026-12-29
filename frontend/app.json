@@ -2,7 +2,8 @@
   "expo": {
     "name": "MealMentor AI",
     "slug": "mealmentor-ai",
-    "version": "1.0.3",
+    "scheme": ["mealmentorai", "com.googleusercontent.apps.685709120748-atb7s47o9d5cs11o1t0qvhb0dbfif2t1"],
+    "version": "1.1.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,19 +13,40 @@
     },
     "android": {
       "package": "com.mealmentor.ai",
-      "versionCode": 4,
+      "versionCode": 9,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#1B5E20"
       },
+      "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE",
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE"
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES"
       ]
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mealmentor.ai",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLSchemes": [
+              "com.googleusercontent.apps.685709120748-atb7s47o9d5cs11o1t0qvhb0dbfif2t1",
+              "mealmentorai"
+            ]
+          }
+        ],
+        "NSCameraUsageDescription": "MealMentor AI needs camera access to analyze meal nutrition from photos.",
+        "NSPhotoLibraryUsageDescription": "MealMentor AI needs photo library access to upload meal photos and medical lab reports.",
+        "NSPhotoLibraryAddUsageDescription": "MealMentor AI needs photo library access to save diet charts and nutrition summaries.",
+        "NSMicrophoneUsageDescription": "MealMentor AI uses microphone access for food voice logging."
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,6 +56,23 @@
         "projectId": "e34cb923-e430-40b7-b022-47df6e209014"
       }
     },
-    "owner": "irfanpathan21"
+    "owner": "irfanpathan21",
+    "plugins": [
+      "./plugins/withAndroidWidgets.js",
+      "expo-web-browser",
+      "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow MealMentor AI to access camera to scan and analyze your meals."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow MealMentor AI to access photos to analyze meal nutrition."
+        }
+      ]
+    ]
   }
 }

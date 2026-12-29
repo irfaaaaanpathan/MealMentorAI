@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MealMentor AI - Chapter 4: System Design</title>
+<style>
+  @page {
+    size: A4;
+    margin: 0.8in 0.9in 0.8in 1.25in;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Times New Roman', Times, serif;
+    font-size: 10.5pt;
+    line-height: 1.35;
+    color: #000;
+    background: #fff;
+  }
+  
+  .chapter-header {
+    text-align: center;
+    margin-top: 4pt;
+    margin-bottom: 12pt;
+  }
+  .chapter-number {
+    font-size: 14pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 2pt;
+  }
+  .chapter-title {
+    font-size: 15pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  h2 {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 10pt;
+    margin-bottom: 4pt;
+    color: #000;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 10.5pt;
+    font-weight: bold;
+    margin-top: 8pt;
+    margin-bottom: 3pt;
+    color: #000;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  h4 {
+    font-size: 10pt;
+    font-weight: bold;
+    font-style: italic;
+    margin-top: 6pt;
+    margin-bottom: 2pt;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  p {
+    text-align: justify;
+    margin-bottom: 4.5pt;
+    text-indent: 18pt;
+    orphans: 2;
+    widows: 2;
+  }
+
+  p.no-indent {
+    text-indent: 0;
+  }
+
+  ul, ol {
+    margin-left: 22pt;
+    margin-bottom: 4.5pt;
+  }
+
+  li {
+    margin-bottom: 2.5pt;
+    text-align: justify;
+  }
+
+  .table-box {
+    margin-top: 4pt;
+    margin-bottom: 7pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .table-title {
+    font-size: 9.5pt;
+    font-weight: bold;
+    margin-bottom: 3pt;
+    text-align: left;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+    line-height: 1.25;
+  }
+
+  th, td {
+    border: 1px solid #000;
+    padding: 3.5pt 5pt;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background-color: #f2f2f2;
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 8pt;
+  }
+
+  .figure-box {
+    text-align: center;
+    margin: 8pt 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .figure-box img {
+    max-width: 98%;
+    height: auto;
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+  }
+
+  .figure-caption {
+    font-size: 9.5pt;
+    font-weight: bold;
+    font-style: italic;
+    margin-top: 4pt;
+    color: #111;
+  }
+
+  .page-break {
+    page-break-before: always;
+    break-before: page;
+  }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: CHAPTER HEADER, 4.1 BASIC MODULES -->
+<div class="chapter-header">
+  <div class="chapter-number">CHAPTER 4</div>
+  <div class="chapter-title">SYSTEM DESIGN</div>
+</div>
+
+<h2>4.1 Basic Modules</h2>
+<p>The <strong>MealMentor AI</strong> system architecture is structured as a collection of decoupled, cohesive software modules. Each module performs a dedicated function within the mobile client (React Native / Expo), backend microservices (Node.js / Express), cloud database (PostgreSQL with pgvector), and multimodal foundation AI models (Azure OpenAI / Gemini Flash).</p>
+
+<ul>
+  <li><strong>Authentication & Identity Module:</strong> Handles user registration, salted cryptographic password hashing using Bcrypt, and stateless token-based session management using JSON Web Tokens (JWT).</li>
+  <li><strong>User Profile & Dietary Baseline Module:</strong> Stores user biometrics (height, weight, age), calculates Basal Metabolic Rate (BMR) and Total Daily Energy Expenditure (TDEE), and maintains dietary preferences, food allergies, and clinical conditions.</li>
+  <li><strong>Multimodal Food Vision & Nutrition Estimation Module:</strong> Handles camera image uploads, stores media in cloud object storage, and queries multimodal AI vision models to segment food items, estimate portion sizes, and calculate calories and macronutrients.</li>
+  <li><strong>Meal Logging & Nutritional Journal Module:</strong> Provides an interactive interface where users verify and fine-tune detected food portions before saving records to the database.</li>
+  <li><strong>Daily Tracking & Caloric Budgeting Module:</strong> Aggregates daily caloric intake against personalized targets, computing real-time remaining calorie balances and macronutrient splits (protein, carbohydrates, fats).</li>
+  <li><strong>Context-Aware AI Dietitian Chat Module:</strong> Dynamically compiles the user's current day nutrition, remaining budget, pre-existing health conditions, and parsed lab markers into conversational LLM prompts to deliver actionable clinical dietary advice.</li>
+  <li><strong>Medical Lab Report OCR & Diagnostic Module:</strong> Ingests blood test reports in PDF or image format, runs document intelligence OCR to extract clinical biomarkers (glucose, HbA1c, cholesterol, vitamins), and saves structured JSON data.</li>
+  <li><strong>Nutritional Analytics & Visual Reporting Module:</strong> Generates time-series aggregations, powering interactive SVG charts (donut macro rings, calorie trend lines, radar graphs) across daily, weekly, and monthly intervals.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<!-- PAGE 2: 4.2 DATABASE DESIGN (USERS, MEALS, NUTRITION_ENTRIES) -->
+<h2>4.2 Database Design</h2>
+<p>The persistence tier of MealMentor AI utilizes <strong>PostgreSQL (v15+)</strong> with the <strong>pgvector</strong> extension. This relational architecture ensures strict ACID compliance for user accounts, meal logs, and diagnostic records, while enabling high-dimensional vector similarity indexing for semantic recommendations.</p>
+
+<h3>4.2.1 Users Table Design</h3>
+<p>The <code>users</code> table stores user credentials, biometric metrics, health goals, clinical conditions, and vector embeddings.</p>
+
+<div class="table-box">
+  <div class="table-title">Table 4.1: Users Table Design</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 20%;">Field</th>
+        <th style="width: 22%;">Data Type</th>
+        <th style="width: 22%;">Constraints</th>
+        <th style="width: 36%;">Description / Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>id</code></td>
+        <td>UUID</td>
+        <td>PRIMARY KEY</td>
+        <td>Unique identifier generated via uuid_generate_v4()</td>
+      </tr>
+      <tr>
+        <td><code>email</code></td>
+        <td>VARCHAR(255)</td>
+        <td>UNIQUE, NOT NULL</td>
+        <td>User email address used for login</td>
+      </tr>
+      <tr>
+        <td><code>password_hash</code></td>
+        <td>VARCHAR(255)</td>
+        <td>NOT NULL</td>
+        <td>Salted cryptographic password hash (Bcrypt)</td>
+      </tr>
+      <tr>
+        <td><code>age</code></td>
+        <td>INT</td>
+        <td>CHECK (age &gt; 0)</td>
+        <td>User age in years for metabolic calculations</td>
+      </tr>
+      <tr>
+        <td><code>height, weight</code></td>
+        <td>NUMERIC(5,2)</td>
+        <td>CHECK (&gt; 0)</td>
+        <td>Height in cm and weight in kg</td>
+      </tr>
+      <tr>
+        <td><code>goals</code></td>
+        <td>VARCHAR(50)</td>
+        <td>NOT NULL</td>
+        <td>Target goal ('weight_loss', 'muscle_gain', 'maintenance')</td>
+      </tr>
+      <tr>
+        <td><code>dietary_preferences</code></td>
+        <td>VARCHAR(100)[]</td>
+        <td>DEFAULT '{}'</td>
+        <td>Dietary tags ('vegetarian', 'vegan', 'keto')</td>
+      </tr>
+      <tr>
+        <td><code>allergies</code></td>
+        <td>VARCHAR(100)[]</td>
+        <td>DEFAULT '{}'</td>
+        <td>Allergen tags ('nuts', 'dairy', 'gluten')</td>
+      </tr>
+      <tr>
+        <td><code>health_conditions</code></td>
+        <td>VARCHAR(100)[]</td>
+        <td>DEFAULT '{}'</td>
+        <td>Medical conditions ('diabetes', 'hypertension')</td>
+      </tr>
+      <tr>
+        <td><code>profile_embedding</code></td>
+        <td>vector(1536)</td>
+        <td>NULLABLE</td>
+        <td>Vector embedding for semantic profile matching</td>
+      </tr>
+      <tr>
+        <td><code>created_at</code></td>
+        <td>TIMESTAMP</td>
+        <td>DEFAULT CURRENT_TIMESTAMP</td>
+        <td>Timestamp of user registration</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>4.2.2 Meals Table Design</h3>
+<p>The <code>meals</code> table stores individual meal events logged by users.</p>
+
+<div class="table-box">
+  <div class="table-title">Table 4.2: Meals Table Design</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 20%;">Field</th>
+        <th style="width: 22%;">Data Type</th>
+        <th style="width: 22%;">Constraints</th>
+        <th style="width: 36%;">Description / Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>id</code></td>
+        <td>UUID</td>
+        <td>PRIMARY KEY</td>
+        <td>Unique identifier for the meal log entry</td>
+      </tr>
+      <tr>
+        <td><code>user_id</code></td>
+        <td>UUID</td>
+        <td>REFERENCES users(id) ON DELETE CASCADE</td>
+        <td>Foreign key associating meal with the user</td>
+      </tr>
+      <tr>
+        <td><code>meal_type</code></td>
+        <td>VARCHAR(50)</td>
+        <td>NOT NULL</td>
+        <td>Category ('breakfast', 'lunch', 'dinner', 'snack')</td>
+      </tr>
+      <tr>
+        <td><code>name</code></td>
+        <td>VARCHAR(255)</td>
+        <td>NOT NULL</td>
+        <td>Summary name of the meal</td>
+      </tr>
+      <tr>
+        <td><code>image_url</code></td>
+        <td>TEXT</td>
+        <td>NULLABLE</td>
+        <td>Secure URL to meal photograph in Blob Storage</td>
+      </tr>
+      <tr>
+        <td><code>logged_at</code></td>
+        <td>TIMESTAMP</td>
+        <td>DEFAULT CURRENT_TIMESTAMP</td>
+        <td>Timestamp when the meal was logged</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 3: 4.2 DATABASE DESIGN CONTINUED (TABLES 4.3, 4.4, 4.5, 4.6 & INTEGRITY) -->
+<h3>4.2.3 Nutrition Entries Table Design</h3>
+<div class="table-box">
+  <div class="table-title">Table 4.3: Nutrition Entries Table Design</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 20%;">Field</th>
+        <th style="width: 22%;">Data Type</th>
+        <th style="width: 22%;">Constraints</th>
+        <th style="width: 36%;">Description / Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>id</code></td>
+        <td>UUID</td>
+        <td>PRIMARY KEY</td>
+        <td>Unique identifier for food item entry</td>
+      </tr>
+      <tr>
+        <td><code>meal_id</code></td>
+        <td>UUID</td>
+        <td>REFERENCES meals(id) ON DELETE CASCADE</td>
+        <td>Foreign key linking item to parent meal</td>
+      </tr>
+      <tr>
+        <td><code>food_name</code></td>
+        <td>VARCHAR(255)</td>
+        <td>NOT NULL</td>
+        <td>Name of detected food item</td>
+      </tr>
+      <tr>
+        <td><code>calories</code></td>
+        <td>INT</td>
+        <td>CHECK (calories &gt;= 0)</td>
+        <td>Caloric content in kilocalories (kcal)</td>
+      </tr>
+      <tr>
+        <td><code>protein, carbs, fat</code></td>
+        <td>NUMERIC(5,2)</td>
+        <td>CHECK (&gt;= 0)</td>
+        <td>Macronutrient breakdown in grams (g)</td>
+      </tr>
+      <tr>
+        <td><code>vitamins, minerals</code></td>
+        <td>JSONB</td>
+        <td>DEFAULT '{}'</td>
+        <td>Structured JSON storing micronutrient data</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>4.2.4 Health Reports & Chat Messages Table Design</h3>
+<div class="table-box">
+  <div class="table-title">Table 4.4: Health Reports Table Design</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 20%;">Field</th>
+        <th style="width: 22%;">Data Type</th>
+        <th style="width: 22%;">Constraints</th>
+        <th style="width: 36%;">Description / Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>id</code></td>
+        <td>UUID</td>
+        <td>PRIMARY KEY</td>
+        <td>Unique identifier for medical report</td>
+      </tr>
+      <tr>
+        <td><code>user_id</code></td>
+        <td>UUID</td>
+        <td>REFERENCES users(id) ON DELETE CASCADE</td>
+        <td>Foreign key associating report with user</td>
+      </tr>
+      <tr>
+        <td><code>file_url</code></td>
+        <td>TEXT</td>
+        <td>NOT NULL</td>
+        <td>Secure URL to medical document in Blob Storage</td>
+      </tr>
+      <tr>
+        <td><code>parsed_data</code></td>
+        <td>JSONB</td>
+        <td>DEFAULT '{}'</td>
+        <td>Structured JSON of extracted clinical biomarkers</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="table-box">
+  <div class="table-title">Table 4.5: Chat Messages Table Design</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 20%;">Field</th>
+        <th style="width: 22%;">Data Type</th>
+        <th style="width: 22%;">Constraints</th>
+        <th style="width: 36%;">Description / Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>id</code></td>
+        <td>UUID</td>
+        <td>PRIMARY KEY</td>
+        <td>Unique identifier for chat message</td>
+      </tr>
+      <tr>
+        <td><code>user_id</code></td>
+        <td>UUID</td>
+        <td>REFERENCES users(id) ON DELETE CASCADE</td>
+        <td>Foreign key linking message to user</td>
+      </tr>
+      <tr>
+        <td><code>role</code></td>
+        <td>VARCHAR(20)</td>
+        <td>CHECK (role IN ('user', 'assistant', 'system'))</td>
+        <td>Originating role of message</td>
+      </tr>
+      <tr>
+        <td><code>content</code></td>
+        <td>TEXT</td>
+        <td>NOT NULL</td>
+        <td>Message text content</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>4.2.5 Daily Summaries Table Design</h3>
+<div class="table-box">
+  <div class="table-title">Table 4.6: Daily Summaries Table Design</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 20%;">Field</th>
+        <th style="width: 22%;">Data Type</th>
+        <th style="width: 22%;">Constraints</th>
+        <th style="width: 36%;">Description / Purpose</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>id</code></td>
+        <td>UUID</td>
+        <td>PRIMARY KEY</td>
+        <td>Unique identifier for summary record</td>
+      </tr>
+      <tr>
+        <td><code>user_id</code></td>
+        <td>UUID</td>
+        <td>REFERENCES users(id) ON DELETE CASCADE</td>
+        <td>Foreign key linking aggregate to user</td>
+      </tr>
+      <tr>
+        <td><code>date</code></td>
+        <td>DATE</td>
+        <td>NOT NULL</td>
+        <td>Calendar date of summary</td>
+      </tr>
+      <tr>
+        <td><code>total_calories</code></td>
+        <td>INT</td>
+        <td>CHECK (total_calories &gt;= 0)</td>
+        <td>Total calories consumed on that date</td>
+      </tr>
+      <tr>
+        <td><code>total_protein, carbs, fat</code></td>
+        <td>NUMERIC(6,2)</td>
+        <td>CHECK (&gt;= 0)</td>
+        <td>Total macronutrients in grams (g)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p class="no-indent" style="font-size: 8.5pt;"><em>Constraint: UNIQUE(user_id, date) enforces a single aggregate record per user per calendar day.</em></p>
+
+<h3>4.2.6 Data Integrity and Constraints</h3>
+<ul>
+  <li>Each primary entity uses non-sequential UUIDv4 keys to eliminate enumeration risks.</li>
+  <li>Foreign key relationships enforce <code>ON DELETE CASCADE</code> to prevent orphaned child records.</li>
+  <li>Database check constraints enforce non-negative values for all caloric and nutritional quantities.</li>
+  <li>The <code>profile_embedding</code> column strictly enforces a 1536-dimensional float vector.</li>
+  <li>All database queries are executed through parameterized SQL bindings in the Express.js backend to prevent SQL injection.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<!-- PAGE 4: 4.3 PROCEDURAL DESIGN - USE CASE (FIG 4.1) -->
+<h2>4.3 Procedural Design</h2>
+<p>Procedural design describes the operational processes and interactions between the user interface, backend microservices, and AI models.</p>
+
+<h3>4.3.1 Use Case Diagram</h3>
+<p>The use case model illustrates the primary interactions between the human actor (Registered User) and the secondary system actor (Cloud AI Engine).</p>
+
+<div class="figure-box">
+  <img src="diagrams/fig_4_1_use_case_diagram.png" alt="Figure 4.1: UML Use Case Diagram for MealMentor AI System">
+  <div class="figure-caption">Fig 4.1: UML Use Case Diagram for MealMentor AI System</div>
+</div>
+
+<p>As depicted in Figure 4.1, users interact with core features including session authentication, profile configuration, food photo capture, meal journaling, AI dietitian consultation, and lab report parsing. The Cloud AI Engine performs computer vision inference and conversational reasoning.</p>
+
+<div class="page-break"></div>
+
+<!-- PAGE 5: 4.3.2 ACTIVITY DIAGRAM (FIG 4.2) -->
+<h3>4.3.2 Activity Diagram</h3>
+<p>The activity diagram models the step-by-step workflow of visual meal capture, multimodal AI analysis, user verification, and database persistence.</p>
+
+<div class="figure-box">
+  <img src="diagrams/fig_4_2_activity_diagram.png" alt="Figure 4.2: Activity Diagram for AI Food Logging & Nutritional Analysis">
+  <div class="figure-caption">Fig 4.2: Activity Diagram for AI Food Logging & Nutritional Analysis</div>
+</div>
+
+<p>The process begins when the user captures a food photograph. The backend streams the image to Blob Storage, invokes the multimodal vision model, parses the returned nutritional breakdown, prompts the user for confirmation, commits the transaction, and updates the daily summary totals.</p>
+
+<div class="page-break"></div>
+
+<!-- PAGE 6: 4.3.3 SEQUENCE DIAGRAM (FIG 4.3) -->
+<h3>4.3.3 Sequence Diagram</h3>
+<p>The sequence diagram illustrates the chronological message exchange between the mobile client, Express API, cloud AI engine, and PostgreSQL database during an image-based meal logging operation.</p>
+
+<div class="figure-box">
+  <img src="diagrams/fig_4_3_sequence_diagram.png" alt="Figure 4.3: Sequence Diagram of Food Logging & AI Nutritional Analysis">
+  <div class="figure-caption">Fig 4.3: Sequence Diagram of Food Logging & AI Nutritional Analysis</div>
+</div>
+
+<p>As shown in Figure 4.3, each step is executed asynchronously to ensure high responsiveness. The React Native frontend displays non-blocking loading states while the cloud vision API processes the visual payload.</p>
+
+<div class="page-break"></div>
+
+<!-- PAGE 7: 4.3.4 ENTITY RELATIONSHIP DIAGRAM (FIG 4.4) & 4.4 USER INTERFACE DESIGN -->
+<h3>4.3.4 Entity Relationship Diagram</h3>
+<p>The Entity Relationship Diagram (ERD) defines the relational structure and cardinality among the database entities.</p>
+
+<div class="figure-box">
+  <img src="diagrams/fig_4_4_erd_diagram.png" alt="Figure 4.4: Entity Relationship Diagram">
+  <div class="figure-caption">Fig 4.4: Entity Relationship Diagram (PostgreSQL + pgvector Schema)</div>
+</div>
+
+<h2>4.4 User Interface Design</h2>
+<p>The MealMentor AI user interface is structured as an intuitive sequence of responsive screens engineered with organic squircle cards, glassmorphic elements, and accessible typography.</p>
+
+<div class="table-box">
+  <div class="table-title">Table 4.7: MealMentor AI User Interface Screens</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25%;">Screen Name</th>
+        <th style="width: 35%;">Key Components</th>
+        <th style="width: 40%;">Purpose & Flow</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Splash / Welcome</strong></td>
+        <td>Branding logo, tagline, Sign In / Sign Up buttons</td>
+        <td>Introduces the app, verifies stored JWT tokens, and routes user.</td>
+      </tr>
+      <tr>
+        <td><strong>Authentication</strong></td>
+        <td>Email/password inputs, tab selector, validation hints</td>
+        <td>Collects credentials, calls auth API, and saves JWT token.</td>
+      </tr>
+      <tr>
+        <td><strong>Health Profile Setup</strong></td>
+        <td>Biometric sliders, goal cards, allergy chip selectors</td>
+        <td>Gathers metrics to calculate baseline BMR and TDEE calorie budgets.</td>
+      </tr>
+      <tr>
+        <td><strong>Dashboard</strong></td>
+        <td>SVG circular calorie ring, macro bars, quick action bar</td>
+        <td>Displays live remaining calories, macro splits, and logged meals.</td>
+      </tr>
+      <tr>
+        <td><strong>Camera & Scanner</strong></td>
+        <td>Camera viewfinder, flash toggle, gallery picker button</td>
+        <td>Enables one-tap meal capture or image selection for AI scanning.</td>
+      </tr>
+      <tr>
+        <td><strong>Meal Confirmation</strong></td>
+        <td>Detected dish cards, portion incrementers, macro badges</td>
+        <td>Allows user to review and fine-tune AI estimates before saving.</td>
+      </tr>
+      <tr>
+        <td><strong>AI Dietitian Chat</strong></td>
+        <td>Chat bubble layout, prompt suggestions, typing animation</td>
+        <td>Provides conversational dietary advice personalized with live intake data.</td>
+      </tr>
+      <tr>
+        <td><strong>Health Reports</strong></td>
+        <td>Document upload card, PDF preview, biomarker data list</td>
+        <td>Ingests blood test PDFs and displays extracted clinical markers.</td>
+      </tr>
+      <tr>
+        <td><strong>Analytics & Trends</strong></td>
+        <td>SVG line graphs, radar nutrient plots, date picker</td>
+        <td>Visualizes nutritional compliance across daily, weekly, and monthly views.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="page-break"></div>
+
+<!-- PAGE 8: 4.5 SECURITY ISSUES & 4.6 TEST CASES DESIGN -->
+<h2>4.5 Security Issues</h2>
+<p>Security and data confidentiality are paramount because MealMentor AI manages personal health profiles, daily dietary habits, and diagnostic laboratory records:</p>
+<ul>
+  <li><strong>Authentication & Token Security:</strong> Stateless JSON Web Tokens (JWT) signed with high-entropy 256-bit secrets govern all authenticated endpoints. Tokens are stored client-side in encrypted local storage.</li>
+  <li><strong>Password Cryptography:</strong> Passwords undergo irreversible salted cryptographic hashing using Bcrypt (work factor 10) before database storage. Plaintext passwords are never logged or stored.</li>
+  <li><strong>Health Data Confidentiality:</strong> Clinical lab reports and parsed biomarker values are partitioned strictly by user UUID. Backend middleware enforces ownership verification on all report requests.</li>
+  <li><strong>Cloud Storage Protection:</strong> Food photographs and medical documents are stored in private Azure Blob containers. Public anonymous access is disabled; temporary access uses time-limited Shared Access Signature (SAS) tokens.</li>
+  <li><strong>Prompt Injection Defense:</strong> All user chat inputs are sanitized and enclosed within strict delimiter tags before being passed to LLM system prompts to prevent prompt hijacking.</li>
+  <li><strong>API Rate Limiting:</strong> Express rate-limiting middleware throttles requests per IP address to safeguard multimodal vision endpoints from automated denial-of-service abuse.</li>
+</ul>
+
+<h2>4.6 Test Cases Design</h2>
+<p>Test cases are designed to verify that core features, API communication, AI vision inference, and error handling operate in compliance with project specifications.</p>
+
+<div class="table-box">
+  <div class="table-title">Table 4.8: MealMentor AI Test Cases Design</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 12%;">Test Case</th>
+        <th style="width: 28%;">Test Scenario</th>
+        <th style="width: 28%;">Test Steps / Input</th>
+        <th style="width: 32%;">Expected Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>TC01</strong></td>
+        <td>User Registration Validation</td>
+        <td>Submit invalid email format & short password (&lt;6 chars)</td>
+        <td>Validation error returned; registration blocked with descriptive client message.</td>
+      </tr>
+      <tr>
+        <td><strong>TC02</strong></td>
+        <td>User Login Flow</td>
+        <td>Submit valid registered email and password</td>
+        <td>HTTP 200 OK returned with valid JWT; client routes to Dashboard.</td>
+      </tr>
+      <tr>
+        <td><strong>TC03</strong></td>
+        <td>Health Profile Setup</td>
+        <td>Input height (175 cm), weight (70 kg), age (25), goals</td>
+        <td>BMR and TDEE calculated accurately; targets persisted to database.</td>
+      </tr>
+      <tr>
+        <td><strong>TC04</strong></td>
+        <td>Food Photo Vision Scan</td>
+        <td>Upload photo of Indian thali (Paneer Masala, Roti, Dal)</td>
+        <td>AI detects dishes, estimates portions in grams, and returns structured JSON in &lt;3.5s.</td>
+      </tr>
+      <tr>
+        <td><strong>TC05</strong></td>
+        <td>Meal Logging & Rollup</td>
+        <td>Confirm detected portions and tap "Save to Journal"</td>
+        <td>Records saved to <code>meals</code> and <code>nutrition_entries</code>; <code>daily_summaries</code> auto-updated.</td>
+      </tr>
+      <tr>
+        <td><strong>TC06</strong></td>
+        <td>Live Calorie Budget Update</td>
+        <td>Inspect dashboard rings after logging a 650 kcal meal</td>
+        <td>Calorie ring dynamically updates remaining balance; macro bars adjust instantly.</td>
+      </tr>
+      <tr>
+        <td><strong>TC07</strong></td>
+        <td>Medical Lab Report OCR</td>
+        <td>Upload blood test PDF with glucose (110 mg/dL) & HbA1c (6.2%)</td>
+        <td>OCR extracts markers into structured JSON; values stored in health reports.</td>
+      </tr>
+      <tr>
+        <td><strong>TC08</strong></td>
+        <td>AI Dietitian Context Query</td>
+        <td>Ask "What should I eat for dinner?"</td>
+        <td>AI factors in remaining daily calories and pre-diabetic marker to suggest optimal meal.</td>
+      </tr>
+      <tr>
+        <td><strong>TC09</strong></td>
+        <td>Invalid File Format Handling</td>
+        <td>Attempt to upload an unsupported or corrupted file</td>
+        <td>Backend rejects upload with HTTP 400 Bad Request; friendly alert shown to user.</td>
+      </tr>
+      <tr>
+        <td><strong>TC10</strong></td>
+        <td>Offline Network Handling</td>
+        <td>Trigger image scan while device is in Airplane Mode</td>
+        <td>App gracefully displays network error alert without crashing; local cache preserved.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+</body>
+</html>

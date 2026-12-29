@@ -8,102 +8,161 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  Image,
   ActivityIndicator,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { sendChatMessage } from '../services/aiService';
+import { saveChatMessage, subscribeToChatMessages } from '../services/firestoreService';
 
 const QUICK_PROMPTS = [
-  'Best vegetarian protein for dinner?',
-  'How to prevent glucose spikes after rice?',
-  'Healthy Indian snack under 150 kcal?',
-  'Should I take apple cider vinegar before meals?',
+  'Analyze today’s logged meals against my health goals',
+  'Did I get enough protein and fiber from today’s meals?',
+  'Suggest dinner based on my remaining calorie budget',
+  'How do my logged meals impact my blood sugar & lab markers?',
 ];
 
-export default function AiChatScreen({ userProfile = null, onBack }) {
+export default function AiChatScreen({ currentUser = null, userProfile = null, meals = [], onBack }) {
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const scrollViewRef = useRef(null);
 
   const goal = userProfile?.goalTitle || 'Clinical Nutrition & Metabolic Wellness';
   const diet = userProfile?.dietLabel || 'Indian Balanced Diet';
-  const conditions = userProfile?.conditions?.length
-    ? userProfile.conditions.join(', ')
-    : 'No severe medical conditions reported';
+  const totalCaloriesLogged = meals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
 
-  const [messages, setMessages] = useState([
-    {
-      id: '1',
-      sender: 'ai',
-      text: `Namaste! I am your clinical AI Nutritionist. I see your primary focus is "${goal}" following a ${diet} pattern. How can I optimize your meals or biomarkers today?`,
-      time: 'Just now',
-    },
-  ]);
+  const mealSummaryGreeting = meals.length > 0
+    ? ` I see you have logged ${meals.length} meal${meals.length > 1 ? 's' : ''} today (${totalCaloriesLogged} kcal total). I have your exact meals in memory.`
+    : ` You have not logged any meals yet today.`;
 
-  const generateClinicalResponse = (query) => {
-    const q = query.toLowerCase();
-
-    if (q.includes('protein') || q.includes('veg') || q.includes('vegetarian')) {
-      return `For a ${diet} focused on ${goal}, great high-protein choices include:\n• Sprouted Moong Dal (14g P / cup) paired with a squeeze of lemon for iron absorption.\n• Low-fat Paneer or Soya chunks (52g P / 100g dry) cooked in minimal mustard oil.\n• Sattu (roasted chickpea flour) mixed in buttermilk (chaas) as a high-protein post-workout tonic.`;
-    }
-
-    if (q.includes('sugar') || q.includes('rice') || q.includes('spike') || q.includes('glucose') || q.includes('diabet')) {
-      return `To mitigate postprandial glucose spikes when eating rice:\n1. 'Clothes your carbs': Eat a bowl of cucumber & tomato salad FIRST, followed by protein (dal or curd), and eat the rice last.\n2. Swap polished white rice for Brown or Parboiled (Usna) rice which has a lower Glycemic Index (GI 50 vs 72).\n3. Add 1 tsp of ground fenugreek (methi) or cinnamon to help insulin sensitivity.`;
-    }
-
-    if (q.includes('snack') || q.includes('evening') || q.includes('150')) {
-      return `Here are 3 clinical-grade Indian snacks under 150 kcal:\n1. Roasted Makhana (Foxnuts) with turmeric & pinch of pink salt (~110 kcal, high magnesium).\n2. Boiled Chana Chaat (1/2 cup with chopped onions, coriander & lemon juice - ~135 kcal, 6g fiber).\n3. Cucumber Boats filled with 2 tbsp hung curd dip & mint (~85 kcal, zero spike).`;
-    }
-
-    if (q.includes('water') || q.includes('hydrat') || q.includes('drink')) {
-      return `Proper hydration improves metabolic clearance and insulin sensitivity. Aim for 2.5 to 3 Liters daily. A great practice is starting your morning with 500ml warm water with soaked methi seeds or cumin (jeera) water.`;
-    }
-
-    return `Understood. Given your objective of ${goal} and your profile (${conditions}), remember that nutrient timing and dietary fiber (>30g/day) play a decisive role. Would you like me to suggest a full day meal schedule customized to these targets?`;
+  const defaultGreeting = {
+    id: 'welcome_greeting',
+    sender: 'ai',
+    text: `Namaste! I am Dr. Aisha, your clinical AI Nutritionist. I see your primary focus is "${goal}" following a ${diet} pattern.${mealSummaryGreeting} How can I optimize your meals, nutrition, or biomarkers today?`,
+    time: 'Just now',
   };
 
-  const handleSend = (textToSend = null) => {
+  const [messages, setMessages] = useState([defaultGreeting]);
+
+  // Load chat history from Firestore if logged in
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const unsub = subscribeToChatMessages(currentUser.uid, (history) => {
+      if (history && history.length > 0) {
+        setMessages([defaultGreeting, ...history]);
+      }
+    });
+    return () => unsub();
+  }, [currentUser?.uid]);
+
+  const handleSend = async (textToSend = null) => {
     const query = (textToSend || inputText).trim();
-    if (!query) return;
+    if (!query || isTyping) return;
 
     const userMsg = {
       id: Date.now().toString(),
       sender: 'user',
       text: query,
-      time: 'Just now',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInputText('');
     setIsTyping(true);
+    setErrorMessage('');
 
-    setTimeout(() => {
-      const replyText = generateClinicalResponse(query);
-      const aiReply = {
+    if (currentUser?.uid) {
+      saveChatMessage(currentUser.uid, userMsg);
+    }
+
+    try {
+      const result = await sendChatMessage(
+        query,
+        userProfile,
+        [...messages, userMsg],
+        meals
+      );
+
+      if (result.success) {
+        const aiReply = {
+          id: (Date.now() + 1).toString(),
+          sender: 'ai',
+          text: result.text,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+        setMessages((prev) => [...prev, aiReply]);
+        if (currentUser?.uid) {
+          saveChatMessage(currentUser.uid, aiReply);
+        }
+      } else {
+        setErrorMessage(result.error || 'Failed to get response. Please try again.');
+        // Add error message as AI response so user sees it in context
+        const errorReply = {
+          id: (Date.now() + 1).toString(),
+          sender: 'ai',
+          text: `I apologize, but I encountered an issue processing your request. ${result.error || 'Please try again in a moment.'}`,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          isError: true,
+        };
+        setMessages((prev) => [...prev, errorReply]);
+      }
+    } catch (err) {
+      console.error('Chat send error:', err);
+      const errorReply = {
         id: (Date.now() + 1).toString(),
         sender: 'ai',
-        text: replyText,
-        time: 'Just now',
+        text: 'I am unable to connect to the AI service right now. Please check your internet connection and try again.',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isError: true,
       };
-      setMessages((prev) => [...prev, aiReply]);
+      setMessages((prev) => [...prev, errorReply]);
+    } finally {
       setIsTyping(false);
-    }, 1100);
+    }
+  };
+
+  const handleRetry = () => {
+    // Find last user message and retry
+    const lastUserMsg = [...messages].reverse().find((m) => m.sender === 'user');
+    if (lastUserMsg) {
+      // Remove error message
+      setMessages((prev) => {
+        const lastMsg = prev[prev.length - 1];
+        if (lastMsg?.isError) {
+          return prev.slice(0, -1);
+        }
+        return prev;
+      });
+      handleSend(lastUserMsg.text);
+    }
   };
 
   useEffect(() => {
     if (scrollViewRef.current) {
-      scrollViewRef.current.scrollToEnd({ animated: true });
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 100);
     }
   }, [messages, isTyping]);
+
+  const dynamicPrompts = meals.length > 0
+    ? [
+        'What did I eat so far today?',
+        'How is my protein intake today?',
+        'What should I eat next based on my meals?',
+        'Did I exceed my calorie target today?',
+        'Healthy Indian snack under 150 kcal?',
+      ]
+    : QUICK_PROMPTS;
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={80}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 25}
     >
       {/* Top Clinical Header */}
       <View style={styles.chatHeader}>
@@ -119,7 +178,7 @@ export default function AiChatScreen({ userProfile = null, onBack }) {
         <View style={styles.headerTitleCol}>
           <Text style={styles.headerTitle}>AI Clinical Dietitian</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
-            Trained on Indian ICMR & Clinical Nutrition Guidelines
+            Powered by Gemini AI — Continuous Meal Memory Active
           </Text>
         </View>
       </View>
@@ -138,6 +197,15 @@ export default function AiChatScreen({ userProfile = null, onBack }) {
           </Text>
         </View>
 
+        {meals.length > 0 && (
+          <View style={styles.mealMemoryCard}>
+            <MaterialIcons name="restaurant" size={15} color="#059669" />
+            <Text style={styles.mealMemoryText}>
+              Food Log Memory: <Text style={{ fontWeight: '700' }}>{meals.length} meal{meals.length > 1 ? 's' : ''} remembered</Text> ({totalCaloriesLogged} kcal eaten)
+            </Text>
+          </View>
+        )}
+
         {messages.map((msg) => {
           const isAi = msg.sender === 'ai';
           return (
@@ -147,17 +215,27 @@ export default function AiChatScreen({ userProfile = null, onBack }) {
             >
               {isAi && (
                 <LinearGradient
-                  colors={[colors.aiGradientStart, colors.aiGradientEnd]}
+                  colors={msg.isError ? ['#DC2626', '#EF4444'] : [colors.aiGradientStart, colors.aiGradientEnd]}
                   style={styles.aiAvatar}
                 >
-                  <MaterialIcons name="smart-toy" size={16} color="#FFFFFF" />
+                  <MaterialIcons
+                    name={msg.isError ? 'error-outline' : 'smart-toy'}
+                    size={16}
+                    color="#FFFFFF"
+                  />
                 </LinearGradient>
               )}
 
-              <View style={[styles.bubble, isAi ? styles.bubbleAi : styles.bubbleUser]}>
+              <View style={[styles.bubble, isAi ? (msg.isError ? styles.bubbleError : styles.bubbleAi) : styles.bubbleUser]}>
                 <Text style={[styles.messageText, isAi ? styles.messageTextAi : styles.messageTextUser]}>
                   {msg.text}
                 </Text>
+                {msg.isError && (
+                  <TouchableOpacity style={styles.retryButton} onPress={handleRetry} activeOpacity={0.7}>
+                    <MaterialIcons name="refresh" size={14} color={colors.primary} />
+                    <Text style={styles.retryText}>Retry</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           );
@@ -173,7 +251,7 @@ export default function AiChatScreen({ userProfile = null, onBack }) {
             </LinearGradient>
             <View style={[styles.bubble, styles.bubbleAi, styles.typingBubble]}>
               <ActivityIndicator size="small" color={colors.primary} />
-              <Text style={styles.typingText}>Consulting clinical dietary knowledge...</Text>
+              <Text style={styles.typingText}>Consulting meal diary & clinical nutrition knowledge...</Text>
             </View>
           </View>
         )}
@@ -182,12 +260,13 @@ export default function AiChatScreen({ userProfile = null, onBack }) {
       {/* Suggested Quick Prompts */}
       <View style={styles.promptsContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.promptsScroll}>
-          {QUICK_PROMPTS.map((prompt, idx) => (
+          {dynamicPrompts.map((prompt, idx) => (
             <TouchableOpacity
               key={idx}
               style={styles.promptChip}
               onPress={() => handleSend(prompt)}
               activeOpacity={0.7}
+              disabled={isTyping}
             >
               <Text style={styles.promptChipText}>{prompt}</Text>
             </TouchableOpacity>
@@ -204,10 +283,12 @@ export default function AiChatScreen({ userProfile = null, onBack }) {
           value={inputText}
           onChangeText={setInputText}
           multiline
-          maxLength={300}
+          maxLength={2000}
+          editable={!isTyping}
+          onSubmitEditing={() => handleSend()}
         />
         <TouchableOpacity
-          style={[styles.sendButton, !inputText.trim() && styles.sendButtonDisabled]}
+          style={[styles.sendButton, (!inputText.trim() || isTyping) && styles.sendButtonDisabled]}
           onPress={() => handleSend()}
           disabled={!inputText.trim() || isTyping}
           activeOpacity={0.85}
@@ -228,7 +309,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    paddingTop: (Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 16) + 8,
+    paddingTop: 16,
     paddingBottom: 14,
     paddingHorizontal: 16,
     elevation: 3,
@@ -288,12 +369,28 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 12,
-    marginBottom: 16,
+    marginBottom: 8,
     gap: 8,
   },
   goalReminderText: {
     fontSize: 11,
     color: colors.primary,
+  },
+  mealMemoryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    marginBottom: 16,
+  },
+  mealMemoryText: {
+    fontSize: 11,
+    color: '#065F46',
   },
   messageRow: {
     flexDirection: 'row',
@@ -335,6 +432,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderBottomRightRadius: 4,
   },
+  bubbleError: {
+    backgroundColor: '#FEF2F2',
+    borderBottomLeftRadius: 4,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
   messageText: {
     ...typography.bodyMd,
     lineHeight: 21,
@@ -345,6 +448,24 @@ const styles = StyleSheet.create({
   },
   messageTextUser: {
     color: '#FFFFFF',
+  },
+  retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  retryText: {
+    fontSize: 12,
+    color: colors.primary,
+    fontWeight: '600',
   },
   typingBubble: {
     flexDirection: 'row',

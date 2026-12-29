@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Dimensions,
 } from 'react-native';
 import Svg, { Path, Circle, Line } from 'react-native-svg';
+import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
@@ -15,20 +16,104 @@ const { width } = Dimensions.get('window');
 const CHART_WIDTH = width - 72;
 const CHART_HEIGHT = 160;
 
-export default function AnalyticsScreen() {
+export default function AnalyticsScreen({ meals = [], userProfile = null, onNavigateToScan }) {
   const [selectedRange, setSelectedRange] = useState('Week'); // 'Day' | 'Week' | 'Month'
 
-  const points = [
-    { x: 0, y: 100, day: 'Mon' },
-    { x: CHART_WIDTH * 0.16, y: 80, day: 'Tue' },
-    { x: CHART_WIDTH * 0.33, y: 120, day: 'Wed' },
-    { x: CHART_WIDTH * 0.5, y: 50, day: 'Thu' },
-    { x: CHART_WIDTH * 0.66, y: 70, day: 'Fri' },
-    { x: CHART_WIDTH * 0.83, y: 35, day: 'Sat' },
-    { x: CHART_WIDTH, y: 60, day: 'Sun' },
-  ];
+  const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
+  const targetProtein = Number(userProfile?.dailyProteinTarget) || 125;
+  const targetCarbs = Number(userProfile?.dailyCarbsTarget) || 220;
+  const targetFat = Number(userProfile?.dailyFatTarget) || 55;
+
+  // Build real 7-day calorie tracking from user's logged meals
+  const { points, avgCalories, hasLoggedData } = useMemo(() => {
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const today = new Date();
+    const last7Days = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dayName = days[d.getDay()];
+      const dateStr = d.toISOString().split('T')[0];
+      last7Days.push({ dateStr, dayName, isToday: i === 0 });
+    }
+
+    // Group meals by date
+    const caloriesByDate = {};
+    meals.forEach((m) => {
+      let mDate = null;
+      if (m.date) {
+        mDate = String(m.date).split('T')[0];
+      } else if (m.createdAt) {
+        mDate = String(m.createdAt).split('T')[0];
+      } else {
+        mDate = today.toISOString().split('T')[0];
+      }
+      caloriesByDate[mDate] = (caloriesByDate[mDate] || 0) + (Number(m.calories) || 0);
+    });
+
+    const maxChartCalories = Math.max(targetCalories * 1.35, 2600);
+    let totalLoggedCalories = 0;
+    let daysWithCalories = 0;
+
+    const chartPoints = last7Days.map((d, index) => {
+      const cals = caloriesByDate[d.dateStr] || 0;
+      if (cals > 0) {
+        totalLoggedCalories += cals;
+        daysWithCalories += 1;
+      }
+      // Calculate Y coordinate (inverted: 0 is top, CHART_HEIGHT is bottom)
+      const ratio = Math.min(1, cals / maxChartCalories);
+      const y = Math.round(CHART_HEIGHT - ratio * (CHART_HEIGHT - 30) - 15);
+      const x = Math.round((index / 6) * CHART_WIDTH);
+      return { x, y, day: d.dayName, calories: cals, isToday: d.isToday };
+    });
+
+    const avg = daysWithCalories > 0 ? Math.round(totalLoggedCalories / daysWithCalories) : 0;
+    return {
+      points: chartPoints,
+      avgCalories: avg,
+      hasLoggedData: meals.length > 0,
+    };
+  }, [meals, targetCalories]);
+
+  // Real Macro distribution from logged meals
+  const { macroRatios, totals, hasMacros } = useMemo(() => {
+    const totalP = meals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
+    const totalC = meals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
+    const totalF = meals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
+    const totalFiber = meals.reduce((sum, m) => sum + (Number(m.fiber) || 0), 0);
+
+    const proteinKcal = totalP * 4;
+    const carbsKcal = totalC * 4;
+    const fatKcal = totalF * 9;
+    const sumKcal = proteinKcal + carbsKcal + fatKcal;
+
+    if (sumKcal > 0) {
+      const pPct = Math.round((proteinKcal / sumKcal) * 100);
+      const cPct = Math.round((carbsKcal / sumKcal) * 100);
+      const fPct = Math.max(0, 100 - pPct - cPct);
+      return {
+        macroRatios: { protein: pPct, carbs: cPct, fat: fPct },
+        totals: { protein: totalP, carbs: totalC, fat: totalF, fiber: totalFiber },
+        hasMacros: true,
+      };
+    }
+
+    // Default to clinical target percentages if no meals logged yet
+    const targetSum = targetProtein * 4 + targetCarbs * 4 + targetFat * 9;
+    const defP = Math.round(((targetProtein * 4) / targetSum) * 100);
+    const defC = Math.round(((targetCarbs * 4) / targetSum) * 100);
+    const defF = 100 - defP - defC;
+    return {
+      macroRatios: { protein: defP, carbs: defC, fat: defF },
+      totals: { protein: 0, carbs: 0, fat: 0, fiber: 0 },
+      hasMacros: false,
+    };
+  }, [meals, targetProtein, targetCarbs, targetFat]);
 
   const pathData = `M${points.map((p) => `${p.x},${p.y}`).join(' L')}`;
+  const targetY = Math.round(CHART_HEIGHT - (targetCalories / Math.max(targetCalories * 1.35, 2600)) * (CHART_HEIGHT - 30) - 15);
 
   return (
     <ScrollView
@@ -39,8 +124,8 @@ export default function AnalyticsScreen() {
       {/* Title & Segmented Control */}
       <View style={styles.headerRow}>
         <View>
-          <Text style={styles.screenTitle}>Your Progress</Text>
-          <Text style={styles.screenSubtitle}>Analyzing nutrient trends and habits</Text>
+          <Text style={styles.screenTitle}>Nutrition Analytics</Text>
+          <Text style={styles.screenSubtitle}>Real clinical insights from your logged meals</Text>
         </View>
 
         <View style={styles.segmentedControl}>
@@ -75,24 +160,24 @@ export default function AnalyticsScreen() {
         <View style={styles.chartHeader}>
           <View>
             <Text style={styles.chartTitle}>Calorie Intake</Text>
-            <Text style={styles.chartSubtitle}>Last 7 days</Text>
+            <Text style={styles.chartSubtitle}>Last 7 days (Daily Logged Trend)</Text>
           </View>
           <View style={styles.statRight}>
-            <Text style={styles.statValue}>1,940</Text>
-            <Text style={styles.statUnit}>avg kcal</Text>
+            <Text style={styles.statValue}>{avgCalories > 0 ? avgCalories.toLocaleString() : '0'}</Text>
+            <Text style={styles.statUnit}>avg kcal / day</Text>
           </View>
         </View>
 
         {/* SVG Chart */}
         <View style={styles.chartSvgWrapper}>
           <Svg width={CHART_WIDTH} height={CHART_HEIGHT} style={styles.svgArea}>
-            {/* Target 2,100 Line */}
+            {/* Target Line */}
             <Line
               x1="0"
-              y1="65"
+              y1={targetY}
               x2={CHART_WIDTH}
-              y2="65"
-              stroke={colors.outlineVariant}
+              y2={targetY}
+              stroke="rgba(0, 92, 85, 0.35)"
               strokeDasharray="5, 5"
               strokeWidth="1.5"
             />
@@ -111,21 +196,23 @@ export default function AnalyticsScreen() {
                 key={i}
                 cx={p.x}
                 cy={p.y}
-                r={i === 5 ? 5 : 4}
-                fill={i === 5 ? colors.surface : colors.primary}
+                r={p.isToday ? 6 : 4}
+                fill={p.isToday ? '#005C55' : colors.surface}
                 stroke={colors.primary}
-                strokeWidth={i === 5 ? 2.5 : 1}
+                strokeWidth={p.isToday ? 2.5 : 1.5}
               />
             ))}
           </Svg>
 
           {/* Target Label */}
-          <Text style={styles.targetLabel}>Target 2,100</Text>
+          <Text style={[styles.targetLabel, { top: Math.max(4, targetY - 18) }]}>
+            Target {targetCalories.toLocaleString()} kcal
+          </Text>
 
           {/* X-Axis Days */}
           <View style={styles.xAxisRow}>
             {points.map((p, i) => (
-              <Text key={i} style={styles.xAxisDay}>
+              <Text key={i} style={[styles.xAxisDay, p.isToday && styles.xAxisDayToday]}>
                 {p.day}
               </Text>
             ))}
@@ -137,56 +224,127 @@ export default function AnalyticsScreen() {
       <View style={styles.bentoGrid}>
         {/* Macro Distribution */}
         <View style={styles.bentoCard}>
-          <Text style={styles.bentoTitle}>Macro Ratio</Text>
-          <View style={styles.macroSplitBars}>
-            <View style={[styles.splitBar, { flex: 28, backgroundColor: colors.chartProtein }]} />
-            <View style={[styles.splitBar, { flex: 46, backgroundColor: colors.chartCarbs }]} />
-            <View style={[styles.splitBar, { flex: 26, backgroundColor: colors.chartFat }]} />
+          <View style={styles.bentoCardHeader}>
+            <Text style={styles.bentoTitle}>Macro Ratio</Text>
+            <Text style={styles.bentoBadgeText}>
+              {hasMacros ? 'Live From Logged Meals' : 'Clinical Target'}
+            </Text>
           </View>
+
+          <View style={styles.macroSplitBars}>
+            <View
+              style={[
+                styles.splitBar,
+                { flex: Math.max(5, macroRatios.protein), backgroundColor: colors.chartProtein },
+              ]}
+            />
+            <View
+              style={[
+                styles.splitBar,
+                { flex: Math.max(5, macroRatios.carbs), backgroundColor: colors.chartCarbs },
+              ]}
+            />
+            <View
+              style={[
+                styles.splitBar,
+                { flex: Math.max(5, macroRatios.fat), backgroundColor: colors.chartFat },
+              ]}
+            />
+          </View>
+
           <View style={styles.macroLegend}>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: colors.chartProtein }]} />
-              <Text style={styles.legendText}>Protein 28%</Text>
+              <Text style={styles.legendText}>
+                Protein {macroRatios.protein}% ({totals.protein}g)
+              </Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: colors.chartCarbs }]} />
-              <Text style={styles.legendText}>Carbs 46%</Text>
+              <Text style={styles.legendText}>
+                Carbs {macroRatios.carbs}% ({totals.carbs}g)
+              </Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: colors.chartFat }]} />
-              <Text style={styles.legendText}>Fats 26%</Text>
+              <Text style={styles.legendText}>
+                Fats {macroRatios.fat}% ({totals.fat}g)
+              </Text>
             </View>
           </View>
         </View>
 
         {/* Micronutrient Coverage */}
         <View style={styles.bentoCard}>
-          <Text style={styles.bentoTitle}>Micronutrient Coverage</Text>
+          <Text style={styles.bentoTitle}>Clinical Nutrient Adherence</Text>
+
           <View style={styles.nutrientRow}>
             <Text style={styles.nutrientName}>Dietary Fiber</Text>
             <View style={styles.nutrientProgressBar}>
-              <View style={[styles.nutrientProgressFill, { width: '85%', backgroundColor: colors.primary }]} />
+              <View
+                style={[
+                  styles.nutrientProgressFill,
+                  {
+                    width: `${Math.min(100, Math.round((totals.fiber / 30) * 100))}%`,
+                    backgroundColor: colors.primary,
+                  },
+                ]}
+              />
             </View>
-            <Text style={styles.nutrientPct}>85%</Text>
+            <Text style={styles.nutrientPct}>{totals.fiber}g / 30g</Text>
           </View>
 
           <View style={styles.nutrientRow}>
-            <Text style={styles.nutrientName}>Vitamin D</Text>
+            <Text style={styles.nutrientName}>Protein Target</Text>
             <View style={styles.nutrientProgressBar}>
-              <View style={[styles.nutrientProgressFill, { width: '52%', backgroundColor: colors.chartCarbs }]} />
+              <View
+                style={[
+                  styles.nutrientProgressFill,
+                  {
+                    width: `${Math.min(100, Math.round((totals.protein / (targetProtein || 1)) * 100))}%`,
+                    backgroundColor: colors.chartProtein,
+                  },
+                ]}
+              />
             </View>
-            <Text style={styles.nutrientPct}>52%</Text>
+            <Text style={styles.nutrientPct}>
+              {Math.min(100, Math.round((totals.protein / (targetProtein || 1)) * 100))}%
+            </Text>
           </View>
 
           <View style={styles.nutrientRow}>
-            <Text style={styles.nutrientName}>Iron & Zinc</Text>
+            <Text style={styles.nutrientName}>Total Meals Logged</Text>
             <View style={styles.nutrientProgressBar}>
-              <View style={[styles.nutrientProgressFill, { width: '92%', backgroundColor: colors.chartProtein }]} />
+              <View
+                style={[
+                  styles.nutrientProgressFill,
+                  {
+                    width: `${Math.min(100, meals.length * 25)}%`,
+                    backgroundColor: colors.chartCalories,
+                  },
+                ]}
+              />
             </View>
-            <Text style={styles.nutrientPct}>92%</Text>
+            <Text style={styles.nutrientPct}>{meals.length} meals</Text>
           </View>
         </View>
       </View>
+
+      {/* No Data Prompt */}
+      {!hasLoggedData && onNavigateToScan && (
+        <View style={styles.emptyStateBanner}>
+          <MaterialIcons name="camera-alt" size={24} color="#005C55" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.emptyTitle}>No Meals Logged Yet</Text>
+            <Text style={styles.emptySub}>
+              Snap your breakfast, lunch, or dinner to see live calorie and macro analytics instantly.
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.emptyScanBtn} onPress={onNavigateToScan} activeOpacity={0.85}>
+            <Text style={styles.emptyScanBtnText}>Scan Now</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -245,25 +403,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 20,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 92, 85, 0.08)',
     elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    marginBottom: 18,
+    shadowColor: '#005C55',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    marginBottom: 16,
   },
   chartHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 10,
+    marginBottom: 16,
   },
   chartTitle: {
     ...typography.headlineSm,
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
     color: colors.textMain,
+    fontWeight: '700',
   },
   chartSubtitle: {
     ...typography.bodySm,
@@ -274,62 +433,83 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   statValue: {
-    ...typography.metricLg,
-    fontSize: 24,
+    ...typography.headlineMd,
+    fontSize: 22,
     color: colors.primary,
     fontWeight: '800',
   },
   statUnit: {
-    ...typography.labelCaps,
-    fontSize: 10,
+    ...typography.bodySm,
     color: colors.textMuted,
+    fontSize: 11,
   },
   chartSvgWrapper: {
-    marginTop: 10,
     position: 'relative',
-    height: CHART_HEIGHT + 24,
+    marginTop: 10,
   },
   svgArea: {
     overflow: 'visible',
   },
   targetLabel: {
     position: 'absolute',
-    top: 45,
     right: 0,
-    ...typography.labelCaps,
-    fontSize: 9,
-    color: colors.outline,
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primary,
+    backgroundColor: '#E0F2F1',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   xAxisRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 14,
+    paddingHorizontal: 4,
   },
   xAxisDay: {
-    ...typography.labelCaps,
-    fontSize: 10,
+    fontSize: 11,
     color: colors.textMuted,
+    fontWeight: '600',
+  },
+  xAxisDayToday: {
+    color: colors.primary,
+    fontWeight: '800',
   },
   bentoGrid: {
-    gap: 16,
+    gap: 14,
   },
   bentoCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 22,
     padding: 18,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 92, 85, 0.08)',
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: '#005C55',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+  },
+  bentoCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
   bentoTitle: {
-    ...typography.headlineSm,
     fontSize: 15,
     fontWeight: '700',
     color: colors.textMain,
-    marginBottom: 14,
+  },
+  bentoBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primary,
+    backgroundColor: '#E0F2F1',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   macroSplitBars: {
     flexDirection: 'row',
@@ -337,14 +517,17 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     overflow: 'hidden',
     marginBottom: 14,
-    gap: 3,
+    gap: 2,
   },
   splitBar: {
-    borderRadius: 4,
+    height: '100%',
+    borderRadius: 2,
   },
   macroLegend: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   legendItem: {
     flexDirection: 'row',
@@ -357,38 +540,68 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   legendText: {
-    ...typography.bodySm,
-    fontSize: 11,
-    color: colors.textMuted,
+    fontSize: 12,
+    color: colors.textMain,
+    fontWeight: '600',
   },
   nutrientRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
+    gap: 10,
   },
   nutrientName: {
-    width: 90,
-    ...typography.bodySm,
+    width: 110,
     fontSize: 12,
     color: colors.textMain,
+    fontWeight: '600',
   },
   nutrientProgressBar: {
     flex: 1,
-    height: 6,
-    backgroundColor: colors.surfaceContainerHigh,
-    borderRadius: 3,
-    marginHorizontal: 10,
+    height: 7,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 4,
     overflow: 'hidden',
   },
   nutrientProgressFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 4,
   },
   nutrientPct: {
-    width: 32,
-    ...typography.dataDisplay,
+    width: 72,
+    textAlign: 'right',
     fontSize: 11,
     color: colors.textMuted,
-    textAlign: 'right',
+    fontWeight: '700',
+  },
+  emptyStateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E0F2F1',
+    borderRadius: 18,
+    padding: 16,
+    marginTop: 16,
+    gap: 12,
+  },
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#005C55',
+  },
+  emptySub: {
+    fontSize: 11,
+    color: '#0F766E',
+    marginTop: 2,
+  },
+  emptyScanBtn: {
+    backgroundColor: '#005C55',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  emptyScanBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

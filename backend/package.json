@@ -2,22 +2,29 @@
   "name": "mealmentor-ai-backend",
   "version": "1.0.0",
   "type": "module",
-  "description": "MealMentor AI - Backend API Server (Azure Cloud)",
-  "main": "src/index.js",
+  "description": "MealMentor AI - Backend API Server (Gemini AI + Firebase)",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "node --watch src/index.js",
-    "db:init": "node src/models/init-db.js"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node src/database/migrate.js"
   },
-  "keywords": ["nutrition", "ai", "azure", "dietitian"],
+  "keywords": [
+    "nutrition",
+    "ai",
+    "azure",
+    "dietitian"
+  ],
   "author": "Irfan Pathan",
   "license": "MIT",
   "dependencies": {
     "@azure/storage-blob": "^12.18.0",
+    "@google/generative-ai": "^0.24.1",
     "bcryptjs": "^2.4.3",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.1",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.0",
     "joi": "^17.13.3",
     "jsonwebtoken": "^9.0.2",
     "multer": "^1.4.5-lts.1",

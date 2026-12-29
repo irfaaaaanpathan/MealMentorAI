@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MealMentor AI - Introductory Pages</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.5;
+    color: #000;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .page {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    page-break-after: always;
+    break-after: page;
+    padding: 38pt 42pt 38pt 42pt;
+    overflow: hidden;
+  }
+
+  /* Page Border - Double line matching reference PDF exactly */
+  .page-border-outer {
+    position: absolute;
+    top: 24pt;
+    left: 24pt;
+    right: 24pt;
+    bottom: 24pt;
+    border: 0.75pt solid #000;
+    pointer-events: none;
+  }
+
+  .page-border-inner {
+    position: absolute;
+    top: 27pt;
+    left: 27pt;
+    right: 27pt;
+    bottom: 27pt;
+    border: 0.75pt solid #000;
+    pointer-events: none;
+  }
+
+  /* Footer Page Number */
+  .page-number {
+    position: absolute;
+    bottom: 30pt;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11pt;
+    color: #000;
+  }
+
+  /* PAGE 1: TITLE PAGE */
+  .p1-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14pt;
+    margin-bottom: 32pt;
+  }
+
+  .p1-logo-left {
+    width: 76pt;
+    height: 90pt;
+    object-fit: contain;
+  }
+
+  .p1-logo-right {
+    width: 82pt;
+    height: 94pt;
+    object-fit: contain;
+  }
+
+  .p1-college-text {
+    text-align: center;
+    flex: 1;
+    padding: 0 10pt;
+  }
+
+  .p1-svkm {
+    font-size: 14pt;
+    font-weight: normal;
+    line-height: 1.35;
+  }
+
+  .p1-upg {
+    font-size: 14pt;
+    font-weight: bold;
+    line-height: 1.35;
+    margin-top: 2pt;
+  }
+
+  .p1-title-block {
+    text-align: center;
+    margin-top: 18pt;
+    margin-bottom: 36pt;
+  }
+
+  .p1-project-title {
+    font-size: 14pt;
+    font-weight: bold;
+    line-height: 1.4;
+    padding: 0 18pt;
+  }
+
+  .p1-report-info {
+    text-align: center;
+    margin-bottom: 38pt;
+    line-height: 1.85;
+  }
+
+  .p1-report-info .field-report {
+    font-size: 14pt;
+    font-weight: normal;
+  }
+
+  .p1-report-info .sub-text {
+    font-size: 14pt;
+    font-weight: normal;
+  }
+
+  .p1-report-info .year-text {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-top: 5pt;
+  }
+
+  .p1-report-info .degree-text {
+    font-size: 14pt;
+    font-weight: bold;
+    margin-top: 4pt;
+    letter-spacing: 0.5px;
+  }
+
+  .p1-author-block {
+    text-align: center;
+    margin-bottom: 50pt;
+    line-height: 1.9;
+  }
+
+  .p1-by {
+    font-size: 12pt;
+    font-weight: normal;
+    margin-bottom: 3pt;
+  }
+
+  .p1-author-row {
+    font-size: 16pt;
+  }
+
+  .p1-label {
+    font-weight: bold;
+  }
+
+  .p1-val {
+    font-weight: normal;
+  }
+
+  .p1-guide-block {
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  .p1-guide-intro {
+    font-size: 12pt;
+    font-weight: normal;
+    margin-bottom: 4pt;
+  }
+
+  .p1-guide-name {
+    font-size: 14pt;
+    font-weight: bold;
+  }
+
+  /* FORMAL PAGES (2, 3, 4) */
+  .page-title {
+    font-size: 16pt;
+    font-weight: bold;
+    text-align: center;
+    text-transform: uppercase;
+    margin-top: 15pt;
+    margin-bottom: 30pt;
+    letter-spacing: 1px;
+  }
+
+  .formal-body {
+    font-size: 12pt;
+    line-height: 1.72;
+    text-align: justify;
+  }
+
+  .formal-body p {
+    margin-bottom: 16pt;
+    text-indent: 0;
+  }
+
+  .sig-block {
+    margin-top: 45pt;
+    font-size: 12pt;
+    line-height: 1.6;
+  }
+
+  .sig-title {
+    font-weight: bold;
+  }
+
+  .sig-name {
+    font-weight: normal;
+    margin-top: 2pt;
+  }
+
+  .sig-date {
+    margin-top: 55pt;
+    font-weight: bold;
+  }
+
+  /* TABLE OF CONTENTS (PAGES 5 & 6) */
+  .toc-title {
+    font-size: 13pt;
+    font-weight: bold;
+    text-align: center;
+    text-transform: uppercase;
+    margin-top: 10pt;
+    margin-bottom: 16pt;
+  }
+
+  table.toc-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+
+  table.toc-grid th, table.toc-grid td {
+    border: 1px solid #000;
+    padding: 3.5pt 6pt;
+  }
+
+  table.toc-grid th {
+    font-size: 10pt;
+    font-weight: bold;
+    text-align: center;
+  }
+
+  table.toc-grid td.col-sr {
+    width: 10%;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  table.toc-grid td.col-content {
+    width: 75%;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  table.toc-grid td.col-page {
+    width: 15%;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  table.toc-grid tr.chapter-row td {
+    font-weight: bold;
+    background-color: #fafafa;
+    padding-top: 4.5pt;
+    padding-bottom: 4.5pt;
+  }
+
+  /* LOG BOOK (PAGES 7, 8, 9, 10) */
+  .log-title {
+    font-size: 15pt;
+    font-weight: bold;
+    text-align: center;
+    margin-top: 8pt;
+    margin-bottom: 3pt;
+  }
+
+  .log-subtitle {
+    font-size: 12pt;
+    text-align: center;
+    margin-bottom: 3pt;
+  }
+
+  .log-project-title {
+    font-size: 12pt;
+    text-align: center;
+    margin-bottom: 14pt;
+  }
+
+  .log-section-header {
+    font-size: 12pt;
+    font-weight: bold;
+    margin-bottom: 8pt;
+    text-align: left;
+  }
+
+  table.log-grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11pt;
+    line-height: 1.35;
+  }
+
+  table.log-grid th, table.log-grid td {
+    border: 1px solid #000;
+    padding: 4.5pt 7pt;
+    vertical-align: top;
+  }
+
+  table.log-grid th {
+    font-size: 12pt;
+    font-weight: bold;
+    text-align: left;
+  }
+
+  table.log-grid td.col-date {
+    width: 18%;
+    font-size: 11.5pt;
+    white-space: nowrap;
+  }
+
+  table.log-grid td.col-hours {
+    width: 15%;
+    font-size: 11.5pt;
+    white-space: nowrap;
+  }
+
+  table.log-grid td.col-act {
+    width: 67%;
+    text-align: justify;
+    font-size: 11pt;
+  }
+
+  table.log-grid tr.total-row td {
+    font-weight: bold;
+    font-size: 12pt;
+    padding: 6pt 7pt;
+  }
+
+  table.student-guide-grid {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 30pt;
+    font-size: 11.5pt;
+  }
+
+  table.student-guide-grid th, table.student-guide-grid td {
+    border: 1px solid #000;
+    padding: 6pt 8pt;
+    text-align: left;
+  }
+
+  table.student-guide-grid th {
+    font-weight: bold;
+    font-size: 12pt;
+  }
+
+  .p10-sig-container {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 85pt;
+    padding: 0 10pt;
+    font-size: 12pt;
+    line-height: 1.7;
+  }
+
+  .p10-sig-left {
+    text-align: left;
+  }
+
+  .p10-sig-right {
+    text-align: right;
+    margin-right: 40pt;
+  }
+
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1: TITLE PAGE ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div class="p1-header">
+    <img src="data:image/jpeg;base64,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" class="p1-logo-left" alt="SVKM Logo">
+    <div class="p1-college-text">
+      <div class="p1-svkm">Shri Vile Parle Kelavani Mandal’s</div>
+      <div class="p1-upg">Usha Pravin Gandhi College of Arts, Science &amp; Commerce</div>
+    </div>
+    <img src="data:image/jpeg;base64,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" class="p1-logo-right" alt="UPG Logo">
+  </div>
+
+  <div class="p1-title-block">
+    <div class="p1-project-title">“MealMentor AI: Personalized Nutrition Analysis and Diet Recommendation Mobile Application”</div>
+  </div>
+
+  <div class="p1-report-info">
+    <div class="p1-field-report">A Field Project Report</div>
+    <div class="sub-text">Submitted in Partial Fulfillment</div>
+    <div class="sub-text">For Assessment in</div>
+    <div class="year-text">Third Year</div>
+    <div class="degree-text">BACHELOR OF SCIENCE (INFORMATION TECHNOLOGY)</div>
+  </div>
+
+  <div class="p1-author-block">
+    <div class="p1-by">By</div>
+    <div class="p1-author-row"><span class="p1-label">NAME: </span><span class="p1-val">Irfan Pathan</span></div>
+    <div class="p1-author-row"><span class="p1-label">SAP no: </span><span class="p1-val">53013240006</span></div>
+  </div>
+
+  <div class="p1-guide-block">
+    <div class="p1-guide-intro">Under the esteemed guidance of</div>
+    <div class="p1-guide-name">Dr. Prashant Chaudhary</div>
+  </div>
+
+  <div class="page-number">i</div>
+</div>
+
+<!-- ==================== PAGE 2: CERTIFICATE ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div class="page-title">CERTIFICATE</div>
+
+  <div class="formal-body">
+    <p>This is to certify that <strong>Mr. Irfan Pathan</strong> has worked and completed the Field Project Work in B.Sc. IT under the Department of Information Technology in the subject of “Field Project” with the project title “<strong>MealMentor AI: Personalized Nutrition Analysis and Diet Recommendation Mobile Application</strong>” under the supervision of <strong>Dr. Prashant Chaudhary</strong>. The work has been completed as an academic investigation and demonstrates the practical application of computer vision for automated food recognition, nutritional analysis, and conversational AI-driven personalized dietary recommendations.</p>
+
+    <p>We further certify that the work has been carried out under the guidance of the project guide and that the project has been prepared for academic assessment.</p>
+
+    <p>It is his own work and facts reported by his personal findings and investigations.</p>
+  </div>
+
+  <div class="sig-block">
+    <div class="sig-title">Name and Signature of Guiding Teacher</div>
+    <div class="sig-name">Dr. Prashant Chaudhary</div>
+
+    <div class="sig-date">Date of submission:</div>
+  </div>
+
+  <div class="page-number">ii</div>
+</div>
+
+<!-- ==================== PAGE 3: DECLARATION ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div class="page-title">DECLARATION</div>
+
+  <div class="formal-body">
+    <p>I, the undersigned, Mr. Irfan Pathan, hereby declare that the work embodied in this project titled “MealMentor AI: Personalized Nutrition Analysis and Diet Recommendation Mobile Application” represents my own contribution to the project work carried out under the guidance of Dr. Prashant Chaudhary.</p>
+
+    <p>I have worked on this project as Frontend &amp; Mobile Developer for MealMentor AI. This project has not been previously submitted to any other university or institution for the award of any degree or diploma.</p>
+
+    <p>Wherever reference has been made to the previous work of others, it has been clearly indicated and appropriately included in the bibliography.</p>
+
+    <p>I further declare that all the information presented in this document has been obtained and presented in accordance with academic rules and ethical standards.</p>
+  </div>
+
+  <div class="sig-block" style="margin-top: 42pt;">
+    <div class="sig-title">Name and Signature of the learner</div>
+    <div class="sig-title" style="margin-top: 14pt;">Irfan Pathan</div>
+  </div>
+
+  <div class="page-number">iii</div>
+</div>
+
+<!-- ==================== PAGE 4: ACKNOWLEDGEMENT ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div class="page-title">ACKNOWLEDGEMENT</div>
+
+  <div class="formal-body">
+    <p>To list who all have helped me is difficult because they are so numerous and the depth is so enormous.</p>
+
+    <p>We would like to acknowledge the following as being idealistic channels and fresh dimensions in the completion of this project.</p>
+
+    <p>We take this opportunity to thank SVKM's Usha Pravin Gandhi College of Arts, Science and Commerce for giving us chance to do this project.</p>
+
+    <p>We would like to thank Principal, for providing the necessary facilities required for completion of this project.</p>
+
+    <p>We take this opportunity to thank the Head of the Department, for her moral support and guidance.</p>
+
+    <p>We would also like to express our sincere gratitude towards our project guide Dr. Prashant Chaudhary whose guidance and care made the project successful.</p>
+
+    <p>We would like to thank College Library, for having provided various reference books and magazines related to our project.</p>
+
+    <p>Lastly, we would like to thank each and every person who directly or indirectly helped us in the completion of the project especially our Parents and Peers who supported us throughout our project.</p>
+  </div>
+
+  <div class="page-number">iv</div>
+</div>
+
+<!-- ==================== PAGE 5: TABLE OF CONTENTS (Part 1) ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div class="toc-title">TABLE OF CONTENTS</div>
+
+  <table class="toc-grid">
+    <thead>
+      <tr>
+        <th style="width: 10%;">Sr. No.</th>
+        <th style="width: 75%;">CONTENTS</th>
+        <th style="width: 15%;">Page No.</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="col-sr"></td>
+        <td class="col-content">Title</td>
+        <td class="col-page">i</td>
+      </tr>
+      <tr>
+        <td class="col-sr"></td>
+        <td class="col-content">Certification Page</td>
+        <td class="col-page">ii</td>
+      </tr>
+      <tr>
+        <td class="col-sr"></td>
+        <td class="col-content">Declaration Page</td>
+        <td class="col-page">iii</td>
+      </tr>
+      <tr>
+        <td class="col-sr"></td>
+        <td class="col-content">Acknowledgment</td>
+        <td class="col-page">iv</td>
+      </tr>
+      <tr>
+        <td class="col-sr"></td>
+        <td class="col-content">Log Book</td>
+        <td class="col-page">vii</td>
+      </tr>
+      <tr class="chapter-row">
+        <td colspan="3" style="text-align: left; padding-left: 10pt;">CHAPTER 1: INTRODUCTION</td>
+      </tr>
+      <tr>
+        <td class="col-sr">1</td>
+        <td class="col-content">1.1 Background</td>
+        <td class="col-page">1</td>
+      </tr>
+      <tr>
+        <td class="col-sr">2</td>
+        <td class="col-content">1.2 Objectives</td>
+        <td class="col-page">1</td>
+      </tr>
+      <tr>
+        <td class="col-sr">3</td>
+        <td class="col-content">1.3 Purpose, Scope, and Applicability</td>
+        <td class="col-page">2</td>
+      </tr>
+      <tr>
+        <td class="col-sr">4</td>
+        <td class="col-content">1.3.1 Purpose</td>
+        <td class="col-page">2</td>
+      </tr>
+      <tr>
+        <td class="col-sr">5</td>
+        <td class="col-content">1.3.2 Scope</td>
+        <td class="col-page">2</td>
+      </tr>
+      <tr>
+        <td class="col-sr">6</td>
+        <td class="col-content">1.3.3 Applicability</td>
+        <td class="col-page">2</td>
+      </tr>
+      <tr>
+        <td class="col-sr">7</td>
+        <td class="col-content">1.4 Achievements</td>
+        <td class="col-page">2</td>
+      </tr>
+      <tr>
+        <td class="col-sr">8</td>
+        <td class="col-content">1.5 Organization of Report</td>
+        <td class="col-page">2</td>
+      </tr>
+      <tr class="chapter-row">
+        <td colspan="3" style="text-align: left; padding-left: 10pt;">CHAPTER 2: SURVEY OF TECHNOLOGIES</td>
+      </tr>
+      <tr>
+        <td class="col-sr">9</td>
+        <td class="col-content">2.1 Introduction</td>
+        <td class="col-page">3</td>
+      </tr>
+      <tr>
+        <td class="col-sr">10</td>
+        <td class="col-content">2.2 Frontend Technologies</td>
+        <td class="col-page">3</td>
+      </tr>
+      <tr>
+        <td class="col-sr">11</td>
+        <td class="col-content">2.3 Backend Technologies</td>
+        <td class="col-page">3</td>
+      </tr>
+      <tr>
+        <td class="col-sr">12</td>
+        <td class="col-content">2.4 Development Tools</td>
+        <td class="col-page">4</td>
+      </tr>
+      <tr>
+        <td class="col-sr">13</td>
+        <td class="col-content">2.5 Build and Deployment</td>
+        <td class="col-page">4</td>
+      </tr>
+      <tr>
+        <td class="col-sr">14</td>
+        <td class="col-content">2.6 Summary</td>
+        <td class="col-page">5</td>
+      </tr>
+      <tr>
+        <td class="col-sr">15</td>
+        <td class="col-content">2.7 Technology Stack Summary</td>
+        <td class="col-page">5</td>
+      </tr>
+      <tr class="chapter-row">
+        <td colspan="3" style="text-align: left; padding-left: 10pt;">CHAPTER 3: REQUIREMENTS AND ANALYSIS</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-number">v</div>
+</div>
+
+<!-- ==================== PAGE 6: TABLE OF CONTENTS (Part 2) ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div style="height: 12pt;"></div>
+
+  <table class="toc-grid">
+    <thead>
+      <tr>
+        <th style="width: 10%;">Sr. No.</th>
+        <th style="width: 75%;">CONTENTS</th>
+        <th style="width: 15%;">Page No.</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="col-sr">16</td>
+        <td class="col-content">3.1 Problem Definition</td>
+        <td class="col-page">6</td>
+      </tr>
+      <tr>
+        <td class="col-sr">17</td>
+        <td class="col-content">3.2 Requirements Specification</td>
+        <td class="col-page">7</td>
+      </tr>
+      <tr>
+        <td class="col-sr">18</td>
+        <td class="col-content">3.3 Planning and Scheduling</td>
+        <td class="col-page">12</td>
+      </tr>
+      <tr>
+        <td class="col-sr">19</td>
+        <td class="col-content">3.4 Software and Hardware Requirements</td>
+        <td class="col-page">13</td>
+      </tr>
+      <tr>
+        <td class="col-sr">20</td>
+        <td class="col-content">3.5 Preliminary Product Description</td>
+        <td class="col-page">14</td>
+      </tr>
+      <tr>
+        <td class="col-sr">21</td>
+        <td class="col-content">3.6 Conceptual Models</td>
+        <td class="col-page">15</td>
+      </tr>
+      <tr class="chapter-row">
+        <td colspan="3" style="text-align: left; padding-left: 10pt;">CHAPTER 4: SYSTEM DESIGN</td>
+      </tr>
+      <tr>
+        <td class="col-sr">22</td>
+        <td class="col-content">4.1 Data Design</td>
+        <td class="col-page">17</td>
+      </tr>
+      <tr>
+        <td class="col-sr">23</td>
+        <td class="col-content">4.1.1 Schema Design (ERD)</td>
+        <td class="col-page">17</td>
+      </tr>
+      <tr>
+        <td class="col-sr">24</td>
+        <td class="col-content">4.2 Data Integrity and Constraints (File Design)</td>
+        <td class="col-page">18</td>
+      </tr>
+      <tr>
+        <td class="col-sr">25</td>
+        <td class="col-content">4.3 User Interface Design</td>
+        <td class="col-page">19</td>
+      </tr>
+      <tr>
+        <td class="col-sr">26</td>
+        <td class="col-content">4.3.1 Use Case Diagram</td>
+        <td class="col-page">20</td>
+      </tr>
+      <tr>
+        <td class="col-sr">27</td>
+        <td class="col-content">4.3.2 Activity Diagram</td>
+        <td class="col-page">20/21</td>
+      </tr>
+      <tr>
+        <td class="col-sr">28</td>
+        <td class="col-content">4.3.3 Sequence Diagram</td>
+        <td class="col-page">21</td>
+      </tr>
+      <tr>
+        <td class="col-sr">29</td>
+        <td class="col-content">4.4 Algorithm Diagram (if ML Used)</td>
+        <td class="col-page">22</td>
+      </tr>
+      <tr>
+        <td class="col-sr">30</td>
+        <td class="col-content">4.5 Security Issues</td>
+        <td class="col-page">22/23</td>
+      </tr>
+      <tr>
+        <td class="col-sr">31</td>
+        <td class="col-content">4.6 Test Cases</td>
+        <td class="col-page">24</td>
+      </tr>
+      <tr>
+        <td class="col-sr">32</td>
+        <td class="col-content">4.7 Limitation</td>
+        <td class="col-page">28</td>
+      </tr>
+      <tr>
+        <td class="col-sr">33</td>
+        <td class="col-content">4.8 Future Scope</td>
+        <td class="col-page">29</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-number">vi</div>
+</div>
+
+<!-- ==================== PAGE 7: LOG BOOK (Guide Sessions) ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div class="log-title">LOG BOOK</div>
+  <div class="log-subtitle">Field Project - 90 hours</div>
+  <div class="log-project-title">Project Title: MealMentor AI: Personalized Nutrition Analysis and Diet Recommendation Mobile Application</div>
+
+  <div class="log-section-header">GUIDE SESSIONS – 30 HOURS</div>
+
+  <table class="log-grid">
+    <thead>
+      <tr>
+        <th style="width: 18%;">Date</th>
+        <th style="width: 15%;">Hours</th>
+        <th style="width: 67%;">Activity</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="col-date">12/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Project orientation, MealMentor AI mobile application scope, problem definition, objectives, and discussion of Git version control workflow.</td>
+      </tr>
+      <tr>
+        <td class="col-date">13/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Discussion of mobile health application requirements, user persona definition, dietary constraints, and nutritional tracking workflow.</td>
+      </tr>
+      <tr>
+        <td class="col-date">19/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Survey and selection of mobile frontend technologies (React Native Expo, React Navigation, Vector Icons) and UI component architecture.</td>
+      </tr>
+      <tr>
+        <td class="col-date">20/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Discussion and guidance on Azure Cloud infrastructure setup, Azure OpenAI Service provisioning, and API credential management.</td>
+      </tr>
+      <tr>
+        <td class="col-date">26/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Review of mobile UI/UX design wireframes, design system tokens (color schemes, typography, spacing), and user flow diagrams.</td>
+      </tr>
+      <tr>
+        <td class="col-date">27/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Review of user authentication interface architecture (Login, Register, OTP verification) and form validation standards.</td>
+      </tr>
+      <tr>
+        <td class="col-date">03/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Discussion of multi-step user onboarding flow for gathering health biometrics, dietary goals, food allergies, and activity levels.</td>
+      </tr>
+      <tr>
+        <td class="col-date">04/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Review of main Dashboard UI, custom circular calorie progress indicators, macronutrient distribution cards, and layout responsiveness.</td>
+      </tr>
+      <tr>
+        <td class="col-date">10/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Guidance on mobile camera hardware integration (Expo Camera / ImagePicker) for meal photography and conversational AI chat interface design.</td>
+      </tr>
+      <tr>
+        <td class="col-date">11/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Review of historical meal logs UI, biomarker reports screen, frontend state management, and guidance on cross-platform mobile testing.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-number">vii</div>
+</div>
+
+<!-- ==================== PAGE 8: LOG BOOK (Guide Summary & Student Info) ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <table class="log-grid" style="margin-top: 15pt;">
+    <tbody>
+      <tr class="total-row">
+        <td style="width: 18%;">Total</td>
+        <td style="width: 15%;">30 hours</td>
+        <td style="width: 67%;">Guide-supervised project work</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <table class="student-guide-grid">
+    <thead>
+      <tr>
+        <th style="width: 30%;">Name</th>
+        <th style="width: 22%;">Class &amp; Division</th>
+        <th style="width: 18%;">SAP</th>
+        <th style="width: 30%;">Project Guide</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Irfan Pathan</td>
+        <td>TY Bsc.I.T. A</td>
+        <td>53013240006</td>
+        <td>Dr. Prashant Chaudhary</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-number">viii</div>
+</div>
+
+<!-- ==================== PAGE 9: LOG BOOK (Work Sessions 1 to 15) ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div class="log-title" style="margin-bottom: 12pt;">WORK – 60 HOURS</div>
+
+  <table class="log-grid" style="font-size: 9.8pt; line-height: 1.25;">
+    <thead>
+      <tr>
+        <th style="width: 18%; font-size: 11pt;">Date</th>
+        <th style="width: 15%; font-size: 11pt;">Hours</th>
+        <th style="width: 67%; font-size: 11pt;">Activity</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="col-date">12/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Researched mobile dietetics application landscape, analyzed user friction points in manual food logging, and established project requirements.</td>
+      </tr>
+      <tr>
+        <td class="col-date">13/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Initialized Git repository with README, .gitignore for React Native/Node, configured main/dev branch protection, and established commit conventions.</td>
+      </tr>
+      <tr>
+        <td class="col-date">15/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Set up Azure student subscription account, created MealMentor-AI resource group, and configured budget alerts to manage cloud credits.</td>
+      </tr>
+      <tr>
+        <td class="col-date">17/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Provisioned Azure OpenAI Service resource in East US region, deployed GPT-4o model instance, and secured API keys and endpoint credentials.</td>
+      </tr>
+      <tr>
+        <td class="col-date">19/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Initialized React Native Expo mobile application project, configured package.json dependencies, and set up project folder structure.</td>
+      </tr>
+      <tr>
+        <td class="col-date">20/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Designed core design system and theme tokens (colors.js, typography, spacing) supporting cohesive light and dark visual aesthetics.</td>
+      </tr>
+      <tr>
+        <td class="col-date">22/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Configured React Navigation library, setting up root AppNavigator with AuthStack and main bottom TabNavigator structure.</td>
+      </tr>
+      <tr>
+        <td class="col-date">24/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Built responsive TopAppBar and Header navigation components with user avatar, title display, and custom action buttons.</td>
+      </tr>
+      <tr>
+        <td class="col-date">26/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Developed Authentication screens: LoginScreen with email/password input fields, error handling states, and navigation links.</td>
+      </tr>
+      <tr>
+        <td class="col-date">27/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Developed RegisterScreen and VerifyOtpScreen with responsive input styling, OTP code verification blocks, and input validation.</td>
+      </tr>
+      <tr>
+        <td class="col-date">29/06/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Engineered multi-step OnboardingScreen wizard capturing user biometrics (height, weight, age, activity level, and dietary preferences).</td>
+      </tr>
+      <tr>
+        <td class="col-date">01/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Added allergy selection chips and health goal selectors (weight loss, muscle gain, maintenance) within the onboarding flow.</td>
+      </tr>
+      <tr>
+        <td class="col-date">03/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Developed custom CircularProgress component for visualizing daily calorie target vs consumed calories with animated SVG arcs.</td>
+      </tr>
+      <tr>
+        <td class="col-date">04/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Constructed main DashboardScreen layout integrating daily calorie summary card, macronutrient progress bars (Protein, Carbs, Fats), and quick action buttons.</td>
+      </tr>
+      <tr>
+        <td class="col-date">06/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Integrated Expo Camera and ImagePicker modules on FoodScanScreen for capturing dish photographs with flash/camera toggle controls.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="page-number">ix</div>
+</div>
+
+<!-- ==================== PAGE 10: LOG BOOK (Work Sessions 16 to 20, Total, Signatures) ==================== -->
+<div class="page">
+  <div class="page-border-outer"></div>
+  <div class="page-border-inner"></div>
+
+  <div style="height: 12pt;"></div>
+
+  <table class="log-grid" style="font-size: 10.5pt; line-height: 1.35;">
+    <thead>
+      <tr>
+        <th style="width: 18%; font-size: 11pt;">Date</th>
+        <th style="width: 15%; font-size: 11pt;">Hours</th>
+        <th style="width: 67%; font-size: 11pt;">Activity</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="col-date">08/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Created meal photo preview modal, crop guide overlay, and simulated nutritional breakdown confirmation card.</td>
+      </tr>
+      <tr>
+        <td class="col-date">10/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Developed AiChatScreen conversational interface with auto-scrolling message list, input box, and quick-prompt suggestion chips for dietary guidance.</td>
+      </tr>
+      <tr>
+        <td class="col-date">11/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Built MealCard and HealthMarkerRow components for displaying logged breakfast, lunch, and dinner entries with macro metrics.</td>
+      </tr>
+      <tr>
+        <td class="col-date">13/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Constructed MealHistoryScreen and ReportsScreen for viewing past nutrition logs and biomarker report cards.</td>
+      </tr>
+      <tr>
+        <td class="col-date">15/07/2026</td>
+        <td class="col-hours">3 hours</td>
+        <td class="col-act">Configured frontend environment variables (.env) connecting Azure OpenAI endpoints, tested UI responsiveness across devices, and finalized Git commit history.</td>
+      </tr>
+      <tr class="total-row">
+        <td>Total</td>
+        <td>60 hours</td>
+        <td>Work</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="p10-sig-container">
+    <div class="p10-sig-left">
+      <strong>Name &amp; Signature of Students</strong><br><br>
+      <strong>Irfan Pathan</strong>
+    </div>
+    <div class="p10-sig-right">
+      <strong>Signature</strong>
+    </div>
+  </div>
+
+  <div class="page-number">x</div>
+</div>
+
+</body>
+</html>

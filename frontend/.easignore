@@ -1,0 +1,40 @@
+# EAS Ignore configuration
+# Exclude build artifacts and caches, but PRESERVE native android widget code and configurations
+node_modules/
+.expo/
+dist/
+dist-web/
+web-build/
+expo-env.d.ts
+
+# Native build artifacts
+android/.gradle/
+android/app/build/
+android/build/
+.kotlin/
+*.orig.*
+
+# Keystores & sensitive files
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro & Logs
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.pem
+
+# Environment
+.env
+.env*
+!*.env.example
+*.tsbuildinfo
+
+# iOS excluded for Android build
+/ios
+

@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
@@ -13,8 +14,11 @@ const TABS = [
 ];
 
 export default function BottomNavBar({ activeTab, onSelectTab }) {
+  const insets = useSafeAreaInsets();
+  const dynamicBottomPadding = Math.max(insets.bottom, Platform.OS === 'android' ? 28 : 16) + 4;
+
   return (
-    <View style={styles.navContainer}>
+    <View style={[styles.navContainer, { paddingBottom: dynamicBottomPadding }]}>
       <View style={styles.tabsRow}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;

@@ -1,37 +1,83 @@
 // Typography tokens based on Stitch Option B (Vitality Logic)
 export const typography = {
+  fontFamily: 'System',
+  fontFamilyBold: 'System',
+  fontFamilyMedium: 'System',
   headlineLg: {
+    fontFamily: 'System',
     fontSize: 28,
     fontWeight: '700',
     lineHeight: 36,
     letterSpacing: -0.5,
   },
   headlineMd: {
+    fontFamily: 'System',
     fontSize: 22,
     fontWeight: '600',
     lineHeight: 28,
   },
   headlineSm: {
+    fontFamily: 'System',
     fontSize: 18,
     fontWeight: '600',
     lineHeight: 24,
   },
+  titleLg: {
+    fontFamily: 'System',
+    fontSize: 20,
+    fontWeight: '700',
+    lineHeight: 26,
+  },
+  titleMd: {
+    fontFamily: 'System',
+    fontSize: 16,
+    fontWeight: '600',
+    lineHeight: 22,
+  },
+  titleSm: {
+    fontFamily: 'System',
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
+  },
   bodyLg: {
+    fontFamily: 'System',
     fontSize: 16,
     fontWeight: '400',
     lineHeight: 24,
   },
   bodyMd: {
+    fontFamily: 'System',
     fontSize: 14,
     fontWeight: '400',
     lineHeight: 20,
   },
   bodySm: {
+    fontFamily: 'System',
     fontSize: 12,
     fontWeight: '400',
     lineHeight: 16,
   },
+  labelLg: {
+    fontFamily: 'System',
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
+  },
+  labelMd: {
+    fontFamily: 'System',
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
+  },
+  labelSm: {
+    fontFamily: 'System',
+    fontSize: 10,
+    fontWeight: '600',
+    lineHeight: 14,
+  },
   labelCaps: {
+    fontFamily: 'System',
     fontSize: 11,
     fontWeight: '700',
     lineHeight: 14,
@@ -39,11 +85,13 @@ export const typography = {
     textTransform: 'uppercase',
   },
   dataDisplay: {
+    fontFamily: 'System',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
   },
   dataDisplayLg: {
+    fontFamily: 'System',
     fontSize: 24,
     fontWeight: '700',
     lineHeight: 30,

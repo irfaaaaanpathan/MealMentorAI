@@ -9,13 +9,17 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Modal,
+  Image,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import GoogleSignInButton from '../components/GoogleSignInButton';
-import { loginWithEmail, signInWithGoogle, signInWithGoogleAccount } from '../services/authService';
+import {
+  loginWithEmail,
+  signInWithGoogle,
+  signInAsDemoUser,
+} from '../services/authService';
 
 export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
   const [email, setEmail] = useState('');
@@ -25,13 +29,6 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Native Google Account modal state
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [googleEmailInput, setGoogleEmailInput] = useState('');
-  const [googleNameInput, setGoogleNameInput] = useState('');
-  const [isSubmittingGoogle, setIsSubmittingGoogle] = useState(false);
-  const [googleModalError, setGoogleModalError] = useState('');
-
   const handleGoogleSignIn = async () => {
     setErrorMessage('');
     setIsGoogleLoading(true);
@@ -39,37 +36,13 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
       const result = await signInWithGoogle();
       if (result.success) {
         onLoginSuccess(result.user);
-      } else if (result.needsGooglePrompt || Platform.OS !== 'web') {
-        setShowGoogleModal(true);
-      } else {
+      } else if (result.error) {
         setErrorMessage(result.error);
       }
     } catch (err) {
-      setShowGoogleModal(true);
+      setErrorMessage(err.message || 'Google Sign-In failed.');
     } finally {
       setIsGoogleLoading(false);
-    }
-  };
-
-  const handleConfirmGoogleAccount = async () => {
-    if (!googleEmailInput.trim()) {
-      setGoogleModalError('Please enter your Google email address');
-      return;
-    }
-    setGoogleModalError('');
-    setIsSubmittingGoogle(true);
-    try {
-      const res = await signInWithGoogleAccount(googleEmailInput, googleNameInput);
-      if (res.success) {
-        setShowGoogleModal(false);
-        onLoginSuccess(res.user);
-      } else {
-        setGoogleModalError(res.error || 'Failed to authenticate Google account.');
-      }
-    } catch (err) {
-      setGoogleModalError('Authentication error. Please try again.');
-    } finally {
-      setIsSubmittingGoogle(false);
     }
   };
 
@@ -103,11 +76,14 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 25}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { flexGrow: 1, paddingBottom: 60 }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {/* Ambient Top Glow */}
         <View style={styles.topAmbientGlow} />
@@ -115,7 +91,11 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
         {/* Brand Header */}
         <View style={styles.brandHeader}>
           <View style={styles.logoIcon}>
-            <MaterialIcons name="auto-awesome" size={32} color={colors.onPrimary} />
+            <Image
+              source={require('../../assets/app-logo.png')}
+              style={{ width: 64, height: 64, borderRadius: 20 }}
+              resizeMode="contain"
+            />
           </View>
           <Text style={styles.appName}>MealMentor AI</Text>
           <View style={styles.versionBadge}>
@@ -219,6 +199,30 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
               </View>
             )}
           </TouchableOpacity>
+
+          {/* Quick Instant Test Login (1-Tap for instant iOS & Android evaluation without setup hurdles) */}
+          <TouchableOpacity
+            style={styles.demoLoginBtn}
+            onPress={async () => {
+              setIsLoading(true);
+              setErrorMessage('');
+              try {
+                const res = await signInAsDemoUser('clinical');
+                if (res.success) {
+                  onLoginSuccess(res.user);
+                }
+              } catch (e) {
+                console.warn(e);
+              } finally {
+                setIsLoading(false);
+              }
+            }}
+            activeOpacity={0.8}
+            disabled={isLoading || isGoogleLoading}
+          >
+            <MaterialIcons name="verified-user" size={17} color={colors.primary} />
+            <Text style={styles.demoLoginBtnText}>Instant Clinical Demo (1-Tap Test)</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Footer: Navigate to Register */}
@@ -229,75 +233,6 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
-
-      {/* Google Account Modal (Native APK / Direct Auth) */}
-      <Modal
-        visible={showGoogleModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setShowGoogleModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.googleModalCard}>
-            <View style={styles.googleModalHeader}>
-              <View style={styles.googleIconCircle}>
-                <MaterialIcons name="account-circle" size={28} color="#4285F4" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.googleModalTitle}>Sign in with Google</Text>
-                <Text style={styles.googleModalSubtitle}>to continue to MealMentor AI</Text>
-              </View>
-              <TouchableOpacity onPress={() => setShowGoogleModal(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <MaterialIcons name="close" size={22} color={colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-
-            {googleModalError ? (
-              <View style={styles.modalErrorBanner}>
-                <MaterialIcons name="error-outline" size={16} color={colors.error} />
-                <Text style={styles.modalErrorText}>{googleModalError}</Text>
-              </View>
-            ) : null}
-
-            <View style={styles.modalInputGroup}>
-              <Text style={styles.modalInputLabel}>Google Email Address</Text>
-              <TextInput
-                style={styles.modalInput}
-                placeholder="your.name@gmail.com"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={googleEmailInput}
-                onChangeText={setGoogleEmailInput}
-              />
-            </View>
-
-            <View style={styles.modalInputGroup}>
-              <Text style={styles.modalInputLabel}>Full Name (Optional)</Text>
-              <TextInput
-                style={styles.modalInput}
-                placeholder="e.g. Irfan Pathan"
-                placeholderTextColor={colors.textMuted}
-                value={googleNameInput}
-                onChangeText={setGoogleNameInput}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.confirmGoogleBtn, isSubmittingGoogle && styles.buttonDisabled]}
-              onPress={handleConfirmGoogleAccount}
-              disabled={isSubmittingGoogle}
-              activeOpacity={0.85}
-            >
-              {isSubmittingGoogle ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <Text style={styles.confirmGoogleText}>Verify & Sign In</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -473,6 +408,24 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textTransform: 'none',
   },
+  demoLoginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: colors.mintLight,
+    borderWidth: 1,
+    borderColor: '#A7F0E6',
+  },
+  demoLoginBtnText: {
+    ...typography.bodySm,
+    color: colors.primary,
+    fontWeight: '700',
+    fontSize: 13,
+  },
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -597,5 +550,45 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 14,
+  },
+  modalSectionLabel: {
+    ...typography.labelCaps,
+    fontSize: 10,
+    color: '#5F6368',
+    fontWeight: '700',
+    marginBottom: 6,
+    letterSpacing: 0.5,
+  },
+  quickAccountItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    padding: 10,
+    borderRadius: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(26, 115, 232, 0.2)',
+  },
+  accountAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#1A73E8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountAvatarText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  accountName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#202124',
+  },
+  accountEmail: {
+    fontSize: 11,
+    color: '#5F6368',
   },
 });

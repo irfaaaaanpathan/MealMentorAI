@@ -11,8 +11,8 @@ const distDir = fs.existsSync(path.join(__dirname, 'dist'))
 const rootDir = path.join(__dirname, '..');
 const apkPath = path.join(rootDir, 'mealmentor-ai.apk');
 const PORT = 3000;
-const CLOUD_APK_URL = 'https://expo.dev/artifacts/eas/Ajg4qwZFK2ehCV_Fw0_uzd8e8UxkJ2Atw3-8k59vZeA.apk';
-const EAS_BUILD_URL = 'https://expo.dev/accounts/irfanpathan21/projects/mealmentor-ai/builds/7acd5489-ed7e-4225-8ee4-4eab2f3db65b';
+const CLOUD_APK_URL = 'https://expo.dev/artifacts/eas/uADZmmDSUU0UR5JRTQxgDAdMUPju6PfGZU9ijMZBHmo.apk';
+const EAS_BUILD_URL = 'https://expo.dev/accounts/irfanpathan21/projects/mealmentor-ai/builds/87290871-944e-4441-ae87-d6a15e9ff803';
 
 const MIME_TYPES = {
   '.html': 'text/html',
@@ -29,14 +29,14 @@ const MIME_TYPES = {
 
 function renderDownloadHtml(host) {
   const localApkUrl = `http://${host}/download-apk`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(localApkUrl)}&bgcolor=FFFFFF&color=1B5E20`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(localApkUrl)}&bgcolor=FFFFFF&color=005C55`;
   
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Download MealMentor AI - Latest Android APK (v1.0.3)</title>
+  <title>Download MealMentor AI - Official Native Android APK (v1.1.0)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     body { background: #0E1D13; color: #F0FDF4; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
@@ -44,9 +44,10 @@ function renderDownloadHtml(host) {
     .badge { display: inline-block; background: rgba(34, 197, 94, 0.15); color: #4ADE80; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 6px 14px; border-radius: 20px; margin-bottom: 16px; border: 1px solid rgba(74, 222, 128, 0.3); }
     h1 { font-size: 28px; font-weight: 800; color: #FFFFFF; margin-bottom: 8px; letter-spacing: -0.5px; }
     p.sub { font-size: 15px; color: #94A3B8; margin-bottom: 24px; line-height: 1.5; }
-    .btn-primary { display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #16A34A 0%, #15803D 100%); color: #FFFFFF; text-decoration: none; font-size: 17px; font-weight: 700; padding: 16px 24px; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 8px 24px rgba(22, 163, 74, 0.4); transition: transform 0.2s; }
+    .btn-primary { display: flex; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(135deg, #005C55 0%, #003833 100%); color: #FFFFFF; text-decoration: none; font-size: 17px; font-weight: 700; padding: 16px 24px; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 8px 24px rgba(0, 92, 85, 0.4); transition: transform 0.2s; border: 1px solid #4ADE80; }
     .btn-primary:active { transform: scale(0.98); }
-    .btn-secondary { display: flex; align-items: center; justify-content: center; gap: 8px; background: #203A29; color: #86EFAC; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 20px; border-radius: 14px; margin-bottom: 24px; border: 1px solid rgba(74, 222, 128, 0.25); }
+    .btn-secondary { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255, 255, 255, 0.08); color: #86EFAC; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 20px; border-radius: 14px; margin-bottom: 18px; border: 1px solid rgba(134, 239, 172, 0.25); }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); }
     .qr-box { background: #FFFFFF; padding: 14px; border-radius: 18px; display: inline-block; margin-bottom: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
     .qr-box img { display: block; border-radius: 8px; }
     .features { text-align: left; background: #0E1D13; border-radius: 16px; padding: 16px; margin-bottom: 20px; border: 1px solid #1E3A26; }
@@ -60,39 +61,39 @@ function renderDownloadHtml(host) {
 </head>
 <body>
   <div class="card">
-    <div class="badge">Latest Release • v1.0.2 (Build 3)</div>
+    <div class="badge">🔥 Official React Native Release • v1.1.0</div>
     <h1>MealMentor AI</h1>
-    <p class="sub">Clinical Nutrition & Metabolic Wellness Companion</p>
+    <p class="sub">Full Native Android App (React Native + Hermes)</p>
     
     <a href="/download-apk" class="btn-primary" download>
-      <span>⬇️ Download Latest APK (83.6 MB)</span>
+      <span>⬇️ Download Native Android APK (98 MB)</span>
     </a>
-    
-    <a href="${CLOUD_APK_URL}" class="btn-secondary" target="_blank">
-      <span>☁️ Cloud Mirror (Expo High-Speed CDN)</span>
+
+    <a href="${CLOUD_APK_URL}" class="btn-secondary" target="_blank" rel="noopener">
+      <span>☁️ Cloud Direct Mirror (Expo CDN)</span>
     </a>
 
     <div class="qr-box">
       <img src="${qrUrl}" alt="Scan QR to Download APK" width="180" height="180" />
     </div>
     <div style="font-size: 12px; color: #94A3B8; margin-bottom: 18px;">
-      📱 Scan with phone camera to download directly
+      📱 Scan with your phone camera to download directly to Android
     </div>
 
     <div class="features">
-      <h3>What's New in v1.0.2</h3>
+      <h3>✨ What's In This Official Native Release:</h3>
       <ul>
-        <li><strong>Real Typeable Inputs:</strong> Age, Height, and Weight inputs with active cursor and numeric keyboard.</li>
-        <li><strong>Dedicated 11th Screen:</strong> Real single PDF lab report upload via system document picker.</li>
-        <li><strong>Aesthetic Progress Slides:</strong> Instagram/Healthify-style progress capsules without raw numbers.</li>
-        <li><strong>Real Camera & Gallery:</strong> Real camera viewfinder and photo gallery image picker for meal scanning.</li>
-        <li><strong>Android Navigation Bar Insets:</strong> Ample bottom clearance on large screens and 3-button navigation.</li>
-        <li><strong>Grey Border Elimination:</strong> Clean, borderless AMOLED buttons.</li>
+        <li><strong>Pure React Native:</strong> Complete native Android app with Hermes runtime (no WebView wrapper).</li>
+        <li><strong>Upfront Permissions:</strong> Prompts camera and gallery access smoothly on first launch.</li>
+        <li><strong>Full-Screen Camera Guide:</strong> 3-step clinical photo guide cards for first-time users.</li>
+        <li><strong>Direct Hardware Camera:</strong> In-app viewfinder + direct phone camera toggle.</li>
+        <li><strong>Firebase Authentication:</strong> Secure email/password login, registration, and OTP verification for Android.</li>
+        <li><strong>7 Modular Health Trackers:</strong> Hydration, Sleep, Supplements, Food, Steps, Workout, and Weight.</li>
       </ul>
     </div>
 
     <div class="info-footer">
-      Compatible with Android 8.0+. If prompted by Android, tap "Allow from this source" to install.
+      Official Native EAS Build • 98.2 MB • Compatible with Android 8.0 through Android 15+.
     </div>
 
     <a href="/" class="web-link">← Open Web App Preview</a>
@@ -120,19 +121,20 @@ const server = http.createServer((req, res) => {
   if (reqPath === '/download-apk' || reqPath === '/mealmentor-ai.apk' || reqPath === '/app.apk') {
     fs.stat(apkPath, (err, stats) => {
       if (err || !stats.isFile()) {
-        // Fallback: Redirect to Cloud Expo CDN if local APK missing
-        res.writeHead(302, { Location: CLOUD_APK_URL });
-        res.end();
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('APK not found on server.');
         return;
       }
 
       res.writeHead(200, {
         'Content-Type': 'application/vnd.android.package-archive',
-        'Content-Disposition': 'attachment; filename="mealmentor-ai-v1.0.1.apk"',
+        'Content-Disposition': 'attachment; filename="mealmentor-ai-v1.1.0-latest.apk"',
         'Content-Length': stats.size,
         'Accept-Ranges': 'bytes',
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'no-cache',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
       });
 
       if (req.method === 'HEAD') {

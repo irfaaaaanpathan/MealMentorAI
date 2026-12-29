@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
+  Image,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
@@ -13,6 +14,18 @@ import { typography } from '../theme/typography';
 import CircularProgress from '../components/CircularProgress';
 import AiInsightCard from '../components/AiInsightCard';
 import MealCard from '../components/MealCard';
+
+// Modular Health Trackers (Healthify-style)
+import MasterOverviewWidget from '../components/trackers/MasterOverviewWidget';
+import HydrationWidget from '../components/trackers/HydrationWidget';
+import StepsWidget from '../components/trackers/StepsWidget';
+import SleepWidget from '../components/trackers/SleepWidget';
+import MedicineWidget from '../components/trackers/MedicineWidget';
+import WorkoutWidget from '../components/trackers/WorkoutWidget';
+import WeightWidget from '../components/trackers/WeightWidget';
+import ManageTrackersModal from '../components/trackers/ManageTrackersModal';
+import { DEFAULT_TRACKER_PREFS, DEFAULT_TRACKER_DATA } from '../services/trackerService';
+import { getTodayLiveSteps, subscribeToLiveSteps, connectPlatformHealthApp } from '../services/healthSyncService';
 
 const { width } = Dimensions.get('window');
 
@@ -22,13 +35,60 @@ export default function DashboardScreen({
   meals = [],
   waterGlasses = 5,
   onUpdateWater,
+  trackerPreferences = DEFAULT_TRACKER_PREFS,
+  trackersData = DEFAULT_TRACKER_DATA,
+  onUpdateTrackerData,
+  onUpdateTrackerPreferences,
   onNavigateToScan,
   onNavigateToChat,
   onNavigateToReports,
   onNavigateToAnalytics,
   onNavigateToSuggestions,
+  onEditGoals,
 }) {
   const [selectedMeal, setSelectedMeal] = useState(null);
+  const [showManageTrackers, setShowManageTrackers] = useState(false);
+
+  // Read genuine steps walked today from device hardware pedometer sensor
+  useEffect(() => {
+    let isMounted = true;
+    getTodayLiveSteps().then((live) => {
+      if (isMounted && live && live.count > 0 && onUpdateTrackerData) {
+        onUpdateTrackerData({
+          ...trackersData,
+          steps: {
+            ...trackersData?.steps,
+            count: live.count,
+            distanceKm: live.distanceKm,
+            caloriesBurned: live.caloriesBurned,
+            isLiveSensor: true,
+          },
+        });
+      }
+    });
+
+    const unsubSteps = subscribeToLiveSteps((sensorSteps) => {
+      if (isMounted && onUpdateTrackerData && sensorSteps > 0) {
+        const distanceKm = +(sensorSteps * 0.00075).toFixed(2);
+        const caloriesBurned = Math.round(sensorSteps * 0.04);
+        onUpdateTrackerData((prev) => ({
+          ...prev,
+          steps: {
+            ...prev?.steps,
+            count: (prev?.steps?.count || 0) + sensorSteps,
+            distanceKm,
+            caloriesBurned,
+            isLiveSensor: true,
+          },
+        }));
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      if (typeof unsubSteps === 'function') unsubSteps();
+    };
+  }, []);
 
   // Targets based on userProfile or clinical defaults
   const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
@@ -46,10 +106,101 @@ export default function DashboardScreen({
   const firstName = currentUser?.name?.split(' ')[0] || 'Health User';
   const activeGoal = userProfile?.goalTitle || 'Clinical Nutrition & Metabolic Health';
 
-  const handleWaterChange = (delta) => {
+  const handleWaterChange = (newCount) => {
     if (onUpdateWater) {
-      const next = Math.max(0, Math.min(16, waterGlasses + delta));
-      onUpdateWater(next);
+      onUpdateWater(newCount);
+    }
+  };
+
+  const handleAddSteps = (additionalSteps) => {
+    if (onUpdateTrackerData) {
+      const currentSteps = trackersData?.steps?.count ?? 0;
+      const newSteps = currentSteps + additionalSteps;
+      const distanceKm = +(newSteps * 0.00075).toFixed(1);
+      const caloriesBurned = Math.round(newSteps * 0.04);
+      onUpdateTrackerData({
+        ...trackersData,
+        steps: {
+          ...trackersData.steps,
+          count: newSteps,
+          distanceKm,
+          caloriesBurned,
+        },
+      });
+    }
+  };
+
+  const handleUpdateSleep = (hours) => {
+    if (onUpdateTrackerData) {
+      onUpdateTrackerData({
+        ...trackersData,
+        sleep: {
+          ...trackersData.sleep,
+          hours,
+          quality: hours >= 7.5 ? 'Optimal Rest' : hours >= 6 ? 'Fair Sleep' : 'Needs Rest',
+        },
+      });
+    }
+  };
+
+  const handleToggleMedicine = (medId) => {
+    if (onUpdateTrackerData) {
+      const currentList = trackersData?.medicine || [];
+      const updated = currentList.map((m) =>
+        m.id === medId ? { ...m, taken: !m.taken } : m
+      );
+      onUpdateTrackerData({
+        ...trackersData,
+        medicine: updated,
+      });
+    }
+  };
+
+  const handleAddMedicine = (newMed) => {
+    if (onUpdateTrackerData) {
+      const currentList = trackersData?.medicine || [];
+      onUpdateTrackerData({
+        ...trackersData,
+        medicine: [...currentList, newMed],
+      });
+    }
+  };
+
+  const handleLogWorkout = (workout) => {
+    if (onUpdateTrackerData) {
+      const currentMins = (trackersData?.workout?.minutes || 0) + workout.minutes;
+      const currentCals = (trackersData?.workout?.calories || 0) + workout.calories;
+      onUpdateTrackerData({
+        ...trackersData,
+        workout: {
+          ...trackersData.workout,
+          minutes: currentMins,
+          calories: currentCals,
+          type: workout.type,
+        },
+      });
+    }
+  };
+
+  const handleLogWeight = (newWeight) => {
+    if (onUpdateTrackerData) {
+      onUpdateTrackerData({
+        ...trackersData,
+        weight: {
+          ...trackersData.weight,
+          current: newWeight,
+          lastLoggedDate: 'Today',
+        },
+      });
+    }
+  };
+
+  const handleToggleTrackerPref = (trackerId, isEnabled) => {
+    if (onUpdateTrackerPreferences) {
+      onUpdateTrackerPreferences({
+        ...trackerPreferences,
+        [trackerId]: isEnabled,
+      });
     }
   };
 
@@ -61,14 +212,24 @@ export default function DashboardScreen({
     >
       {/* Personalized Welcome Banner */}
       <View style={styles.welcomeBanner}>
+        <Image
+          source={require('../../assets/app-logo.png')}
+          style={{ width: 44, height: 44, borderRadius: 14, marginRight: 12 }}
+          resizeMode="contain"
+        />
         <View style={styles.welcomeTextCol}>
-          <Text style={styles.welcomeGreeting}>Namaste, {firstName}! 🌿</Text>
-          <View style={styles.goalPill}>
+          <Text style={styles.welcomeGreeting}>Namaste, {firstName}!</Text>
+          <TouchableOpacity
+            style={styles.goalPill}
+            onPress={onEditGoals}
+            activeOpacity={0.7}
+          >
             <MaterialIcons name="verified" size={13} color={colors.primary} />
             <Text style={styles.goalPillText} numberOfLines={1}>
               {activeGoal}
             </Text>
-          </View>
+            <MaterialIcons name="edit" size={11} color={colors.primary} style={{ marginLeft: 3 }} />
+          </TouchableOpacity>
         </View>
         <TouchableOpacity
           style={styles.quickScanBtn}
@@ -94,7 +255,7 @@ export default function DashboardScreen({
                 <Text style={styles.calorieTarget}>/ {targetCalories.toLocaleString()} kcal</Text>
               </View>
               <Text style={styles.calorieRemaining}>
-                {remainingCalories === 0 ? 'Target achieved today! 🎉' : `${remainingCalories} kcal remaining`}
+                {remainingCalories === 0 ? 'Daily target achieved' : `${remainingCalories} kcal remaining`}
               </Text>
             </View>
 
@@ -165,39 +326,109 @@ export default function DashboardScreen({
         </View>
       </View>
 
-      {/* Interactive Hydration Tracker */}
+      {/* Modular Health Trackers Section (Healthify-style) */}
       <View style={styles.section}>
-        <View style={styles.waterCard}>
-          <View style={styles.waterLeft}>
-            <View style={styles.waterIconCircle}>
-              <MaterialIcons name="local-drink" size={24} color="#0284C7" />
-            </View>
-            <View>
-              <Text style={styles.waterTitle}>Daily Hydration</Text>
-              <Text style={styles.waterSubtitle}>
-                {waterGlasses} of 8 glasses ({waterGlasses * 250} ml)
-              </Text>
-            </View>
+        <View style={styles.sectionHeaderRow}>
+          <View>
+            <Text style={styles.sectionTitle}>Daily Trackers</Text>
+            <Text style={styles.sectionSub}>Customizable health & habit widgets</Text>
           </View>
-          <View style={styles.waterControls}>
-            <TouchableOpacity
-              style={styles.waterBtn}
-              onPress={() => handleWaterChange(-1)}
-              activeOpacity={0.7}
-            >
-              <MaterialIcons name="remove" size={18} color="#0284C7" />
-            </TouchableOpacity>
-            <Text style={styles.waterCount}>{waterGlasses}</Text>
-            <TouchableOpacity
-              style={[styles.waterBtn, styles.waterBtnAdd]}
-              onPress={() => handleWaterChange(1)}
-              activeOpacity={0.7}
-            >
-              <MaterialIcons name="add" size={18} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={styles.customizeTrackersBtn}
+            onPress={() => setShowManageTrackers(true)}
+            activeOpacity={0.7}
+          >
+            <MaterialIcons name="tune" size={16} color={colors.primary} />
+            <Text style={styles.customizeTrackersText}>Customize</Text>
+          </TouchableOpacity>
         </View>
+
+        {/* 0. All-in-One Master Overview Bento Widget */}
+        {trackerPreferences.overview !== false && (
+          <MasterOverviewWidget
+            caloriesConsumed={currentCalories}
+            caloriesTarget={targetCalories}
+            stepsCount={trackersData?.steps?.count || 0}
+            stepsTarget={trackersData?.steps?.target || 8000}
+            waterGlasses={waterGlasses}
+            waterTarget={trackersData?.hydration?.target || 8}
+            sleepHours={trackersData?.sleep?.hours || 0}
+            onNavigateToScan={onNavigateToScan}
+            onUpdateWater={handleWaterChange}
+            onConnectHealth={connectPlatformHealthApp}
+          />
+        )}
+
+        {/* 1. Hydration Tracker */}
+        {trackerPreferences.hydration !== false && (
+          <HydrationWidget
+            waterGlasses={waterGlasses}
+            targetGlasses={trackersData?.hydration?.target || 8}
+            mlPerGlass={trackersData?.hydration?.mlPerGlass || 250}
+            onUpdateWater={handleWaterChange}
+          />
+        )}
+
+        {/* 2. Steps & Activity Tracker */}
+        {trackerPreferences.steps !== false && (
+          <StepsWidget
+            steps={trackersData?.steps?.count ?? 0}
+            targetSteps={trackersData?.steps?.target ?? 8000}
+            distanceKm={trackersData?.steps?.distanceKm ?? 0}
+            caloriesBurned={trackersData?.steps?.caloriesBurned ?? 0}
+            onAddSteps={handleAddSteps}
+          />
+        )}
+
+        {/* 3. Workout & Active Burn Tracker */}
+        {trackerPreferences.workout !== false && (
+          <WorkoutWidget
+            minutes={trackersData?.workout?.minutes ?? 0}
+            targetMinutes={trackersData?.workout?.target ?? 45}
+            workoutType={trackersData?.workout?.type || 'Brisk Walk & Core'}
+            calories={trackersData?.workout?.calories ?? 0}
+            onLogWorkout={handleLogWorkout}
+          />
+        )}
+
+        {/* 4. Sleep & Rest Tracker */}
+        {trackerPreferences.sleep !== false && (
+          <SleepWidget
+            hours={trackersData?.sleep?.hours ?? 0}
+            targetHours={trackersData?.sleep?.target ?? 8.0}
+            quality={trackersData?.sleep?.quality || (trackersData?.sleep?.hours ? 'Logged Rest' : 'Tap to log sleep')}
+            onUpdateSleep={handleUpdateSleep}
+          />
+        )}
+
+        {/* 5. Medicine & Supplement Reminders */}
+        {trackerPreferences.medicine !== false && (
+          <MedicineWidget
+            medicines={trackersData?.medicine || []}
+            onToggleMedicine={handleToggleMedicine}
+            onAddMedicine={handleAddMedicine}
+          />
+        )}
+
+        {/* 6. Weight & Body Composition */}
+        {trackerPreferences.weight !== false && (
+          <WeightWidget
+            currentWeight={trackersData?.weight?.current ?? userProfile?.weightKg ?? 70.0}
+            targetWeight={trackersData?.weight?.target ?? 68.0}
+            unit={trackersData?.weight?.unit || 'kg'}
+            lastLoggedDate={trackersData?.weight?.lastLoggedDate || 'Tap to log'}
+            onLogWeight={handleLogWeight}
+          />
+        )}
       </View>
+
+      {/* Customize Trackers Bottom Sheet Modal */}
+      <ManageTrackersModal
+        visible={showManageTrackers}
+        preferences={trackerPreferences}
+        onTogglePreference={handleToggleTrackerPref}
+        onClose={() => setShowManageTrackers(false)}
+      />
 
       {/* AI Clinical Insight Card */}
       <View style={styles.section}>
@@ -283,7 +514,28 @@ const styles = StyleSheet.create({
     ...typography.headlineSm,
     color: colors.onSurface,
     fontWeight: '700',
-    marginBottom: 12,
+    marginBottom: 4,
+  },
+  sectionSub: {
+    ...typography.bodySm,
+    fontSize: 12,
+    color: colors.textMuted,
+    marginBottom: 8,
+  },
+  customizeTrackersBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.mintLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 4,
+  },
+  customizeTrackersText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+    fontFamily: typography?.bodySm?.fontFamily || 'System',
   },
   addMealButton: {
     flexDirection: 'row',

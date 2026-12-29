@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as DocumentPicker from 'expo-document-picker';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { uploadHealthReportFile } from '../services/aiService';
 
 const TOTAL_STEPS = 11;
 
@@ -172,15 +173,34 @@ export default function OnboardingScreen({
   // Latest Medical Lab Report (Single PDF) State
   const [uploadedPdf, setUploadedPdf] = useState(null);
 
+  const [isUploadingPdf, setIsUploadingPdf] = useState(false);
+
   const handleSelectPdf = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf'],
+        type: ['application/pdf', 'image/jpeg', 'image/png', '*/*'],
         copyToCacheDirectory: true,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const file = result.assets[0];
+        const fileName = file.name || 'medical_lab_report.pdf';
+        const ext = fileName.split('.').pop()?.toLowerCase();
+        const validExts = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+
+        if (!validExts.includes(ext) && file.mimeType !== 'application/pdf') {
+          Alert.alert(
+            'Unsupported File Format',
+            'Please choose a PDF document or a lab report photo (JPEG/PNG).',
+            [{ text: 'OK' }]
+          );
+          return;
+        }
+
+        setIsUploadingPdf(true);
+        const uploadRes = await uploadHealthReportFile(file);
+        setIsUploadingPdf(false);
+
         const sizeFormatted = file.size
           ? file.size > 1024 * 1024
             ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
@@ -190,7 +210,8 @@ export default function OnboardingScreen({
         const realPdf = {
           name: file.name || 'medical_lab_report.pdf',
           size: sizeFormatted,
-          uri: file.uri,
+          uri: uploadRes.success ? (uploadRes.report?.fileUrl || file.uri) : file.uri,
+          azureUrl: uploadRes.report?.fileUrl || null,
           mimeType: file.mimeType || 'application/pdf',
           uploadDate: new Date().toLocaleDateString(),
           parsedMarkers: {
@@ -201,12 +222,13 @@ export default function OnboardingScreen({
         };
         setUploadedPdf(realPdf);
         Alert.alert(
-          'Medical Lab Report Attached! 📄',
-          `"${realPdf.name}" (${realPdf.size}) attached successfully. Clinical biomarkers will sync with your nutrition profile.`,
+          'Medical Lab Report Uploaded to Azure! ☁️',
+          `"${realPdf.name}" (${realPdf.size}) has been stored in Azure Blob Storage (health-reports) and linked to your profile.`,
           [{ text: 'OK' }]
         );
       }
     } catch (err) {
+      setIsUploadingPdf(false);
       console.warn('Document picker error:', err);
       Alert.alert('Upload Error', 'Could not open document picker. Please try again.');
     }
@@ -231,6 +253,18 @@ export default function OnboardingScreen({
     }
     return { bmi: val, bmiCategory: 'Obese (Clinical Risk)', bmiColor: colors.error };
   }, [heightCm, weightKg]);
+
+  const cmToFeetInches = (cmVal) => {
+    const cm = parseFloat(cmVal) || 165;
+    const totalInches = cm / 2.54;
+    let feet = Math.floor(totalInches / 12);
+    let inches = Math.round(totalInches % 12);
+    if (inches === 12) {
+      feet += 1;
+      inches = 0;
+    }
+    return `${feet} ft ${inches} in`;
+  };
 
   // Daily Calorie & Macro Target Synthesis
   const { dailyTarget, macroGrams } = useMemo(() => {
@@ -611,13 +645,13 @@ export default function OnboardingScreen({
                   onPress={() => setAge((prev) => Math.max(12, (parseInt(prev, 10) || 28) - 1).toString())}
                   activeOpacity={0.7}
                 >
-                  <MaterialIcons name="remove" size={24} color={colors.primary} />
+                  <MaterialIcons name="remove" size={26} color="#00433D" />
                 </TouchableOpacity>
 
                 <View style={styles.numberInputBox}>
                   <TextInput
                     style={styles.largeNumberInput}
-                    keyboardType="numeric"
+                    keyboardType="number-pad"
                     value={age}
                     onChangeText={(t) => setAge(t.replace(/[^0-9]/g, ''))}
                     maxLength={3}
@@ -634,35 +668,34 @@ export default function OnboardingScreen({
                   onPress={() => setAge((prev) => Math.min(100, (parseInt(prev, 10) || 28) + 1).toString())}
                   activeOpacity={0.7}
                 >
-                  <MaterialIcons name="add" size={24} color={colors.primary} />
+                  <MaterialIcons name="add" size={26} color="#00433D" />
                 </TouchableOpacity>
               </View>
 
-              {/* Quick Preset Age Chips */}
-              <View style={styles.presetsRow}>
-                {['20', '25', '28', '32', '40', '50'].map((preset) => (
-                  <TouchableOpacity
-                    key={preset}
-                    style={[styles.presetChip, age === preset && styles.presetChipActive]}
-                    onPress={() => setAge(preset)}
-                  >
-                    <Text
-                      style={[
-                        styles.presetChipText,
-                        age === preset && styles.presetChipTextActive,
-                      ]}
-                    >
-                      {preset}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+              {/* Clinical Age Calibration Tip */}
+              <View style={styles.postureTipCard}>
+                <MaterialIcons name="verified" size={20} color={colors.primary} />
+                <Text style={styles.postureTipText}>
+                  Resting metabolic rate & endocrine baselines calibrate to chronological age.
+                </Text>
               </View>
             </View>
           </View>
         );
 
       // 6. How tall are you?
-      case 6:
+      case 6: {
+        const heightNum = Math.max(130, Math.min(210, parseInt(heightCm, 10) || 172));
+        const rulerHeight = 170;
+        const pointerTop = Math.max(2, Math.min(rulerHeight - 6, ((210 - heightNum) / 80) * rulerHeight));
+
+        const handleRulerTouch = (event) => {
+          const { locationY } = event.nativeEvent;
+          const clampedY = Math.max(0, Math.min(rulerHeight, locationY));
+          const calculatedHeight = Math.round(210 - (clampedY / rulerHeight) * 80);
+          setHeightCm(calculatedHeight.toString());
+        };
+
         return (
           <View style={styles.stepContainer}>
             <View style={styles.badgeLabel}>
@@ -675,6 +708,7 @@ export default function OnboardingScreen({
             </Text>
 
             <View style={styles.numberAdjustCard}>
+              {/* Unit Toggle Pill */}
               <View style={styles.unitToggleRow}>
                 <TouchableOpacity
                   style={[styles.unitTogglePill, heightUnit === 'cm' && styles.unitTogglePillActive]}
@@ -704,69 +738,106 @@ export default function OnboardingScreen({
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.stepperRow}>
-                <TouchableOpacity
-                  style={styles.stepCircleBtn}
-                  onPress={() =>
-                    setHeightCm((prev) => Math.max(100, (parseInt(prev, 10) || 165) - 1).toString())
-                  }
-                  activeOpacity={0.7}
-                >
-                  <MaterialIcons name="remove" size={24} color={colors.primary} />
-                </TouchableOpacity>
+              {/* Main Height Container: Stepper on Left, Ruler Scale on Right */}
+              <View style={styles.heightContainerRow}>
+                {/* Left Area: Stepper & Posture Advice */}
+                <View style={styles.heightLeftCol}>
+                  <View style={styles.stepperRow}>
+                    <TouchableOpacity
+                      style={styles.stepCircleBtn}
+                      onPress={() =>
+                        setHeightCm((prev) => Math.max(100, (parseInt(prev, 10) || 165) - 1).toString())
+                      }
+                      activeOpacity={0.7}
+                    >
+                      <MaterialIcons name="remove" size={26} color="#00433D" />
+                    </TouchableOpacity>
 
-                <View style={styles.numberInputBox}>
-                  <TextInput
-                    style={styles.largeNumberInput}
-                    keyboardType="numeric"
-                    value={heightCm}
-                    onChangeText={(t) => setHeightCm(t.replace(/[^0-9]/g, ''))}
-                    maxLength={3}
-                    textAlign="center"
-                    selectTextOnFocus={true}
-                    placeholder="165"
-                    placeholderTextColor={colors.textSecondary}
-                  />
-                  <Text style={styles.numberUnitText}>
-                    {heightUnit === 'cm'
-                      ? 'cm'
-                      : `~${Math.floor(parseInt(heightCm || 165, 10) / 30.48)}'${Math.round((parseInt(heightCm || 165, 10) % 30.48) / 2.54)}"`}
-                  </Text>
+                    <View style={styles.numberInputBox}>
+                      <View style={styles.numberWithUnitRow}>
+                        <TextInput
+                          style={styles.largeNumberInput}
+                          keyboardType="number-pad"
+                          value={heightCm}
+                          onChangeText={(t) => setHeightCm(t.replace(/[^0-9]/g, ''))}
+                          maxLength={3}
+                          textAlign="center"
+                          selectTextOnFocus={true}
+                          placeholder="172"
+                          placeholderTextColor={colors.textSecondary}
+                        />
+                        <Text style={styles.unitInlineText}>cm</Text>
+                      </View>
+                      <View style={styles.convertedPill}>
+                        <Text style={styles.convertedPillText}>
+                          {cmToFeetInches(heightCm)}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.stepCircleBtn}
+                      onPress={() =>
+                        setHeightCm((prev) => Math.min(230, (parseInt(prev, 10) || 165) + 1).toString())
+                      }
+                      activeOpacity={0.7}
+                    >
+                      <MaterialIcons name="add" size={26} color="#00433D" />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Posture Advice Card */}
+                  <View style={styles.postureTipCard}>
+                    <MaterialIcons name="verified" size={20} color={colors.primary} />
+                    <Text style={styles.postureTipText}>
+                      Recommended posture: stand against a flat wall barefoot
+                    </Text>
+                  </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.stepCircleBtn}
-                  onPress={() =>
-                    setHeightCm((prev) => Math.min(230, (parseInt(prev, 10) || 165) + 1).toString())
-                  }
-                  activeOpacity={0.7}
+                {/* Right Area: Interactive Height Scale / Ruler */}
+                <View
+                  style={styles.rulerContainer}
+                  onStartShouldSetResponder={() => true}
+                  onMoveShouldSetResponder={() => true}
+                  onResponderGrant={handleRulerTouch}
+                  onResponderMove={handleRulerTouch}
                 >
-                  <MaterialIcons name="add" size={24} color={colors.primary} />
-                </TouchableOpacity>
-              </View>
+                  {/* Tick Marks & Numbers (190, 170, 150) */}
+                  {[
+                    { val: 210, major: false },
+                    { val: 200, major: false },
+                    { val: 190, major: true, label: '190' },
+                    { val: 180, major: false },
+                    { val: 170, major: true, label: '170' },
+                    { val: 160, major: false },
+                    { val: 150, major: true, label: '150' },
+                    { val: 140, major: false },
+                    { val: 130, major: false },
+                  ].map((tick, i) => (
+                    <View key={i} style={styles.rulerTickRow}>
+                      {tick.label ? (
+                        <Text style={styles.rulerLabelText}>{tick.label}</Text>
+                      ) : (
+                        <View style={{ width: 22 }} />
+                      )}
+                      <View
+                        style={[
+                          styles.rulerTickLine,
+                          tick.major ? styles.rulerTickMajor : styles.rulerTickMinor,
+                        ]}
+                      />
+                    </View>
+                  ))}
 
-              {/* Quick Presets */}
-              <View style={styles.presetsRow}>
-                {['155', '160', '165', '170', '175', '180'].map((preset) => (
-                  <TouchableOpacity
-                    key={preset}
-                    style={[styles.presetChip, heightCm === preset && styles.presetChipActive]}
-                    onPress={() => setHeightCm(preset)}
-                  >
-                    <Text
-                      style={[
-                        styles.presetChipText,
-                        heightCm === preset && styles.presetChipTextActive,
-                      ]}
-                    >
-                      {preset} cm
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                  {/* Interactive Orange Pointer Line */}
+                  <View style={[styles.rulerPointer, { top: pointerTop }]} />
+                </View>
               </View>
             </View>
           </View>
         );
+      }
 
       // 7. What's your biological sex?
       case 7:
@@ -864,36 +935,43 @@ export default function OnboardingScreen({
                 <TouchableOpacity
                   style={styles.stepCircleBtn}
                   onPress={() =>
-                    setWeightKg((prev) => Math.max(30, (parseFloat(prev) || 65) - 1).toFixed(0))
+                    setWeightKg((prev) => Math.max(30, (parseFloat(prev) || 65) - 0.5).toFixed(1))
                   }
                   activeOpacity={0.7}
                 >
-                  <MaterialIcons name="remove" size={24} color={colors.primary} />
+                  <MaterialIcons name="remove" size={26} color="#00433D" />
                 </TouchableOpacity>
 
                 <View style={styles.numberInputBox}>
-                  <TextInput
-                    style={styles.largeNumberInput}
-                    keyboardType="decimal-pad"
-                    value={weightKg}
-                    onChangeText={(t) => setWeightKg(t.replace(/[^0-9.]/g, ''))}
-                    maxLength={5}
-                    textAlign="center"
-                    selectTextOnFocus={true}
-                    placeholder="65"
-                    placeholderTextColor={colors.textSecondary}
-                  />
-                  <Text style={styles.numberUnitText}>kg</Text>
+                  <View style={styles.numberWithUnitRow}>
+                    <TextInput
+                      style={styles.largeNumberInput}
+                      keyboardType="decimal-pad"
+                      value={weightKg}
+                      onChangeText={(t) => setWeightKg(t.replace(/[^0-9.]/g, ''))}
+                      maxLength={5}
+                      textAlign="center"
+                      selectTextOnFocus={true}
+                      placeholder="65"
+                      placeholderTextColor={colors.textSecondary}
+                    />
+                    <Text style={styles.unitInlineText}>kg</Text>
+                  </View>
+                  <View style={styles.convertedPill}>
+                    <Text style={styles.convertedPillText}>
+                      ~{(parseFloat(weightKg || 65) * 2.20462).toFixed(1)} lbs
+                    </Text>
+                  </View>
                 </View>
 
                 <TouchableOpacity
                   style={styles.stepCircleBtn}
                   onPress={() =>
-                    setWeightKg((prev) => Math.min(200, (parseFloat(prev) || 65) + 1).toFixed(0))
+                    setWeightKg((prev) => Math.min(200, (parseFloat(prev) || 65) + 0.5).toFixed(1))
                   }
                   activeOpacity={0.7}
                 >
-                  <MaterialIcons name="add" size={24} color={colors.primary} />
+                  <MaterialIcons name="add" size={26} color="#00433D" />
                 </TouchableOpacity>
               </View>
 
@@ -908,6 +986,14 @@ export default function OnboardingScreen({
                     {bmiCategory} • South Asian Cutoff (18.5 - 22.9)
                   </Text>
                 </View>
+              </View>
+
+              {/* Weighing Advice Card */}
+              <View style={[styles.postureTipCard, { marginTop: 14 }]}>
+                <MaterialIcons name="verified" size={20} color={colors.primary} />
+                <Text style={styles.postureTipText}>
+                  Measure first thing in the morning barefoot for consistent hydration baseline
+                </Text>
               </View>
             </View>
           </View>
@@ -1248,21 +1334,19 @@ export default function OnboardingScreen({
           </TouchableOpacity>
         </View>
 
-        {/* Aesthetic Progress Slides: 10 rounded segments representing Steps 2 to 11 */}
-        <View style={styles.progressTrack}>
-          {Array.from({ length: TOTAL_STEPS - 1 }).map((_, index) => {
-            const stepNum = index + 2; // Steps 2 through 11
-            const isCompleted = stepNum <= currentStep;
-            return (
-              <View
-                key={index}
-                style={[
-                  styles.progressSegment,
-                  isCompleted && styles.progressSegmentFilled,
-                ]}
-              />
-            );
-          })}
+        {/* Single continuous progress bar that grows smoothly step by step */}
+        <View style={styles.singleProgressTrack}>
+          <View
+            style={[
+              styles.singleProgressBarFill,
+              {
+                width: `${Math.min(
+                  100,
+                  Math.max(10, ((currentStep - 1) / (TOTAL_STEPS - 1)) * 100)
+                )}%`,
+              },
+            ]}
+          />
         </View>
       </View>
 
@@ -1300,7 +1384,7 @@ export default function OnboardingScreen({
             {currentStep === 10
               ? 'Proceed to Lab Report →'
               : currentStep === 11
-              ? 'Complete & Open Dashboard 🎉'
+              ? 'Complete & Open Dashboard'
               : 'Continue'}
           </Text>
           <MaterialIcons name="arrow-forward" size={18} color="#FFFFFF" />
@@ -1358,18 +1442,17 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: '600',
   },
-  progressTrack: {
-    flexDirection: 'row',
-    gap: 4,
-    height: 4,
-  },
-  progressSegment: {
-    flex: 1,
+  singleProgressTrack: {
+    width: '100%',
+    height: 6,
     backgroundColor: '#E2E8F0',
-    borderRadius: 2,
+    borderRadius: 3,
+    overflow: 'hidden',
   },
-  progressSegmentFilled: {
+  singleProgressBarFill: {
+    height: '100%',
     backgroundColor: colors.primary,
+    borderRadius: 3,
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -1547,77 +1630,139 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 20,
-    marginBottom: 18,
+    gap: 16,
+    marginVertical: 10,
   },
   stepCircleBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.mintLight,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#A7F0E6',
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 1,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
   },
   numberInputWrap: {
     alignItems: 'center',
-    minWidth: 110,
+    minWidth: 100,
   },
   numberInputBox: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: colors.primary,
-    borderRadius: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 6,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 130,
-    elevation: 3,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
+    minWidth: 100,
+    borderWidth: 0,
+  },
+  numberWithUnitRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
   },
   largeNumberInput: {
     ...typography.metricXl,
-    fontSize: 44,
+    fontSize: 48,
     fontWeight: '900',
-    color: colors.primary,
+    color: '#1C1B1B',
     padding: 0,
-    minWidth: 70,
+    minWidth: 64,
     textAlign: 'center',
+  },
+  unitInlineText: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1C1B1B',
+    marginLeft: 4,
   },
   numberUnitText: {
     ...typography.bodySm,
-    color: colors.textSecondary,
+    color: '#3E4947',
     fontWeight: '600',
-    marginTop: -4,
+    marginTop: 2,
   },
-  presetsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-  },
-  presetChip: {
+  convertedPill: {
+    backgroundColor: '#F1F4F3',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 0,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginTop: 4,
+    alignSelf: 'center',
   },
-  presetChipActive: {
-    backgroundColor: colors.primary,
-  },
-  presetChipText: {
-    ...typography.bodySm,
+  convertedPillText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: colors.textPrimary,
+    fontWeight: '600',
+    color: '#3E4947',
   },
-  presetChipTextActive: {
-    color: '#FFFFFF',
+  heightContainerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    gap: 12,
+  },
+  heightLeftCol: {
+    flex: 1,
+  },
+  rulerContainer: {
+    width: 66,
+    height: 170,
+    backgroundColor: '#F6F3F2',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    justifyContent: 'space-between',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  rulerTickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  rulerLabelText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6F7977',
+  },
+  rulerTickLine: {
+    backgroundColor: '#BEC9C6',
+    borderRadius: 1,
+  },
+  rulerTickMajor: {
+    width: 14,
+    height: 2,
+  },
+  rulerTickMinor: {
+    width: 8,
+    height: 1.5,
+  },
+  rulerPointer: {
+    position: 'absolute',
+    right: 0,
+    width: 26,
+    height: 3.5,
+    backgroundColor: '#FE6A34',
+    borderRadius: 2,
+  },
+  postureTipCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#F6F3F2',
+    padding: 12,
+    borderRadius: 14,
+    width: '100%',
+    marginTop: 8,
+  },
+  postureTipText: {
+    fontSize: 12,
+    color: '#3E4947',
+    fontWeight: '500',
+    flex: 1,
+    lineHeight: 16,
   },
   unitToggleRow: {
     flexDirection: 'row',

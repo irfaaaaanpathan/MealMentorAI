@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,8 +12,11 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { saveUserProfile } from '../services/firestoreService';
 
 export default function ProfileScreen({
   currentUser,
@@ -28,37 +31,85 @@ export default function ProfileScreen({
   const [hydrationAlerts, setHydrationAlerts] = useState(true);
   const [proactiveNudges, setProactiveNudges] = useState(true);
 
-  const userName = currentUser?.name || userProfile?.fullName || 'Ananya Sharma';
-  const userEmail = currentUser?.email || 'ananya.sharma@example.com';
-  const age = userProfile?.age || '28';
-  const height = userProfile?.heightCm || '165';
-  const weight = userProfile?.weightKg || '65';
-  const bmi = userProfile?.bmi || '23.9';
-  const bmiCategory = userProfile?.bmiCategory || 'Normal';
-  const goalTitle = userProfile?.goalTitle || 'Manage Blood Sugar & Diabetes';
-  const dietLabel = userProfile?.dietLabel || 'Pure Vegetarian';
-  const regionalCuisine = userProfile?.regionalCuisine || 'North Indian';
-  const calories = userProfile?.dailyCalorieTarget || 1850;
-  const protein = userProfile?.macroGrams?.protein || 101;
-  const carbs = userProfile?.macroGrams?.carbs || 180;
-  const fats = userProfile?.macroGrams?.fats || 55;
+  // Profile image: defaults automatically to Google login photo, with custom update option
+  const [profileImage, setProfileImage] = useState(
+    currentUser?.photoURL || userProfile?.photoURL || null
+  );
+
+  useEffect(() => {
+    if (currentUser?.photoURL) {
+      setProfileImage(currentUser.photoURL);
+    } else if (userProfile?.photoURL) {
+      setProfileImage(userProfile.photoURL);
+    } else {
+      AsyncStorage.getItem('mealmentor_user_photo').then((saved) => {
+        if (saved) setProfileImage(saved);
+      }).catch(() => {});
+    }
+  }, [currentUser?.photoURL, userProfile?.photoURL]);
+
+  const handlePickProfileImage = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permission Needed',
+          'Please allow photo library access to change your profile photo.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const newUri = result.assets[0].uri;
+        setProfileImage(newUri);
+        await AsyncStorage.setItem('mealmentor_user_photo', newUri).catch(() => {});
+        if (currentUser?.uid) {
+          saveUserProfile(currentUser.uid, { photoURL: newUri }).catch(() => {});
+        }
+      }
+    } catch (err) {
+      console.warn('Profile image pick error:', err);
+    }
+  };
+
+  const userName = currentUser?.name || userProfile?.fullName || 'Health Member';
+  const userEmail = currentUser?.email || 'member@mealmentor.ai';
+  const age = userProfile?.age || '—';
+  const height = userProfile?.heightCm || '—';
+  const weight = userProfile?.weightKg || '—';
+  const bmi = userProfile?.bmi || '—';
+  const bmiCategory = userProfile?.bmiCategory || 'Optimal';
+  const goalTitle = userProfile?.goalTitle || 'Clinical Nutrition & Metabolic Wellness';
+  const dietLabel = userProfile?.dietLabel || 'Balanced Diet';
+  const regionalCuisine = userProfile?.regionalCuisine || 'Indian';
+  const calories = userProfile?.dailyCalorieTarget || 2000;
+  const protein = userProfile?.macroGrams?.protein || userProfile?.dailyProteinTarget || 120;
+  const carbs = userProfile?.macroGrams?.carbs || userProfile?.dailyCarbsTarget || 200;
+  const fats = userProfile?.macroGrams?.fats || userProfile?.dailyFatTarget || 50;
 
   const handleExportData = () => {
     if (onExportPdf) {
       onExportPdf();
     } else {
       Alert.alert(
-        'Export Clinical Report 📄',
-        `Preparing PDF health summary for ${userName}:\n• Blood Biomarkers (Apollo Diagnostics)\n• Calorie & Macro Adherence (Last 30 Days)\n• Dietary Archetype: ${dietLabel} (${regionalCuisine})\n\nReady to download & share with your physician.`,
-        [{ text: 'Download PDF', onPress: () => Alert.alert('Downloaded', 'MealMentor_Clinical_Report.pdf saved to device.') }, { text: 'Cancel', style: 'cancel' }]
+        'Export Clinical Report',
+        `Preparing PDF health summary for ${userName}:\n• Blood Biomarkers\n• Calorie & Macro Adherence\n• Dietary Archetype: ${dietLabel} (${regionalCuisine})\n\nReady to download and share with your physician.`,
+        [{ text: 'Download PDF', onPress: () => Alert.alert('Report Ready', 'MealMentor_Clinical_Report.pdf prepared.') }, { text: 'Cancel', style: 'cancel' }]
       );
     }
   };
 
   const handleSyncDiagnostics = () => {
     Alert.alert(
-      'Diagnostic Sync Active 🩺',
-      'Syncing with ABDM (Ayushman Bharat) and Apollo Diagnostics cloud vault... All clinical markers up to date.',
+      'Diagnostic Sync Active',
+      'Syncing with clinical vault... All health records are up to date.',
       [{ text: 'OK' }]
     );
   };
@@ -87,19 +138,27 @@ export default function ProfileScreen({
       {/* Profile Hero Card */}
       <View style={styles.heroCard}>
         <View style={styles.avatarRow}>
-          <View style={styles.avatarRing}>
-            <LinearGradient
-              colors={[colors.primary, '#10b981']}
-              style={styles.avatarGradient}
-            >
-              <Text style={styles.avatarInitials}>
-                {userName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
-              </Text>
-            </LinearGradient>
-            <View style={styles.avatarBadge}>
-              <MaterialIcons name="check" size={12} color="#FFFFFF" />
+          <TouchableOpacity
+            style={styles.avatarRing}
+            onPress={handlePickProfileImage}
+            activeOpacity={0.85}
+          >
+            {profileImage ? (
+              <Image source={{ uri: profileImage }} style={styles.avatarImage} />
+            ) : (
+              <LinearGradient
+                colors={[colors.primary, '#10b981']}
+                style={styles.avatarGradient}
+              >
+                <Text style={styles.avatarInitials}>
+                  {userName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
+                </Text>
+              </LinearGradient>
+            )}
+            <View style={styles.avatarEditBadge}>
+              <MaterialIcons name="photo-camera" size={12} color="#FFFFFF" />
             </View>
-          </View>
+          </TouchableOpacity>
 
           <View style={styles.userInfoCol}>
             <Text style={styles.userNameText}>{userName}</Text>
@@ -146,6 +205,12 @@ export default function ProfileScreen({
           onPress={onNavigateToReports}
           activeOpacity={0.8}
         >
+          {/* Small Top-Right Corner Recommended Badge */}
+          <View style={styles.recommendedCornerBadge}>
+            <MaterialIcons name="verified" size={10} color="#005C55" />
+            <Text style={styles.recommendedCornerBadgeText}>RECOMMENDED</Text>
+          </View>
+
           <View style={[styles.hubIconCircle, { backgroundColor: 'rgba(15, 118, 110, 0.12)' }]}>
             <MaterialIcons name="biotech" size={24} color={colors.primary} />
           </View>
@@ -240,48 +305,35 @@ export default function ProfileScreen({
             <MaterialIcons name="biotech" size={20} color={colors.primary} />
             <Text style={styles.sectionTitle}>Connected Health & Biomarkers</Text>
           </View>
-          <TouchableOpacity onPress={handleSyncDiagnostics} activeOpacity={0.7}>
+          <TouchableOpacity onPress={onNavigateToReports} activeOpacity={0.7}>
             <View style={styles.syncNowBadge}>
-              <MaterialIcons name="sync" size={14} color={colors.primary} />
-              <Text style={styles.syncNowText}>Sync Now</Text>
+              <MaterialIcons name="add" size={14} color={colors.primary} />
+              <Text style={styles.syncNowText}>Add Report</Text>
             </View>
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.labSubtitle}>
-          Latest Lab Sync: Aug 2026 • Apollo Diagnostics Vault
-        </Text>
-
-        {/* Quick Biomarker Chips */}
-        <View style={styles.biomarkerRow}>
-          <View style={styles.markerChip}>
-            <Text style={styles.markerName}>Fasting Glucose</Text>
-            <Text style={styles.markerVal}>95 mg/dL</Text>
-            <View style={[styles.markerStatusPill, { backgroundColor: '#E8F5E9' }]}>
-              <Text style={[styles.markerStatusText, { color: colors.chartCalories }]}>
-                Normal
-              </Text>
-            </View>
+        {/* Real Status Box */}
+        <View style={styles.emptyReportBox}>
+          <View style={styles.emptyReportIcon}>
+            <MaterialIcons name="description" size={24} color={colors.primary} />
           </View>
-
-          <View style={styles.markerChip}>
-            <Text style={styles.markerName}>LDL Cholesterol</Text>
-            <Text style={styles.markerVal}>142 mg/dL</Text>
-            <View style={[styles.markerStatusPill, { backgroundColor: colors.errorContainer }]}>
-              <Text style={[styles.markerStatusText, { color: colors.error }]}>High</Text>
-            </View>
-          </View>
-
-          <View style={styles.markerChip}>
-            <Text style={styles.markerName}>HbA1c Target</Text>
-            <Text style={styles.markerVal}>5.6 %</Text>
-            <View style={[styles.markerStatusPill, { backgroundColor: '#E8F5E9' }]}>
-              <Text style={[styles.markerStatusText, { color: colors.chartCalories }]}>
-                Optimal
-              </Text>
-            </View>
+          <View style={styles.emptyReportContent}>
+            <Text style={styles.emptyReportTitle}>No Lab Reports Uploaded</Text>
+            <Text style={styles.emptyReportSubtitle}>
+              Upload your latest blood test (Lipid Profile, HbA1c, CBC) to unlock personalized clinical insights.
+            </Text>
           </View>
         </View>
+
+        <TouchableOpacity
+          style={styles.addReportActionBtn}
+          onPress={onNavigateToReports}
+          activeOpacity={0.8}
+        >
+          <MaterialIcons name="upload-file" size={18} color="#FFFFFF" />
+          <Text style={styles.addReportActionBtnText}>Upload Blood Work / Medical PDF</Text>
+        </TouchableOpacity>
 
         <View style={styles.divider} />
 
@@ -383,11 +435,16 @@ export default function ProfileScreen({
         </TouchableOpacity>
       </View>
 
-      {/* ABDM Trust Footnote */}
+      {/* ABDM Trust Footnote with Brand Logo */}
       <View style={styles.footerTrust}>
+        <Image
+          source={require('../../assets/app-logo.png')}
+          style={{ width: 18, height: 18, borderRadius: 5, marginRight: 6 }}
+          resizeMode="contain"
+        />
         <MaterialIcons name="security" size={15} color={colors.primary} />
         <Text style={styles.footerTrustText}>
-          ABDM Integrated • HIPAA & ISO 27001 Certified Clinical Vault
+          MealMentor AI • ABDM Integrated & Clinical Vault
         </Text>
       </View>
     </ScrollView>
@@ -826,13 +883,14 @@ const styles = StyleSheet.create({
   hubBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceCard,
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 16,
-    borderWidth: 0,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    borderWidth: 1,
+    borderColor: 'rgba(0, 92, 85, 0.08)',
+    elevation: 2,
+    shadowColor: '#005C55',
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
     gap: 14,
@@ -858,5 +916,89 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
     lineHeight: 15,
+  },
+  recommendedCornerBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#E6F4F1',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 92, 85, 0.25)',
+    borderRadius: 9999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  recommendedCornerBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#005C55',
+    letterSpacing: 0.5,
+  },
+  avatarImage: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyReportBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 12,
+    gap: 12,
+    marginBottom: 12,
+  },
+  emptyReportIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#E6F4F1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyReportContent: {
+    flex: 1,
+  },
+  emptyReportTitle: {
+    ...typography.bodySm,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  emptyReportSubtitle: {
+    ...typography.bodySm,
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  addReportActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primary,
+    borderRadius: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  addReportActionBtnText: {
+    ...typography.bodySm,
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
 });

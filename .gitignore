@@ -3,7 +3,11 @@ node_modules/
 
 # Environment files
 .env
-.env.local
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+*.pem
 
 # Build outputs
 dist/
@@ -29,3 +33,20 @@ skills-lock.json
 
 # Debug logs
 npm-debug.log*
+backend/temp_*/
+backend/*.zip
+
+# Credentials & local OAuth files
+client_secret_*.json
+client_*.plist
+
+# Binary / generated outputs & temp artifacts
+*.pdf
+*.ppt
+*.pptx
+*.apk
+~$*
+frontend/.test-ios-pkce/
+gen_pages/
+ref_pages/
+scratch_*.py

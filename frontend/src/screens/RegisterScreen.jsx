@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
@@ -33,11 +34,11 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin })
       const result = await signInWithGoogle();
       if (result.success) {
         onRegisterSuccess(result.user);
-      } else {
+      } else if (result.error) {
         setErrorMessage(result.error);
       }
     } catch (err) {
-      setErrorMessage('Google registration failed. Please try again.');
+      setErrorMessage(err.message || 'Google Sign-Up failed.');
     } finally {
       setIsGoogleLoading(false);
     }
@@ -81,11 +82,14 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin })
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 25}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { flexGrow: 1, paddingBottom: 60 }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <View style={styles.topAmbientGlow} />
 
@@ -101,6 +105,11 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin })
 
         {/* Header */}
         <View style={styles.headerSection}>
+          <Image
+            source={require('../../assets/app-logo.png')}
+            style={{ width: 52, height: 52, borderRadius: 16, alignSelf: 'center', marginBottom: 12 }}
+            resizeMode="contain"
+          />
           <Text style={styles.title}>Join MealMentor AI</Text>
           <Text style={styles.subtitle}>
             Empowering your Indian diet with real-time AI recognition & clinical precision.
@@ -404,4 +413,135 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: '700',
   },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  googleModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    width: '100%',
+    maxWidth: 380,
+    padding: 24,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 14,
+  },
+  googleModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 12,
+  },
+  googleIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#E8F0FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  googleModalTitle: {
+    ...typography.headlineSm,
+    fontSize: 18,
+    color: '#202124',
+    fontWeight: '700',
+  },
+  googleModalSubtitle: {
+    ...typography.bodySm,
+    fontSize: 12,
+    color: '#5F6368',
+  },
+  modalErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.errorContainer,
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: 14,
+    gap: 8,
+  },
+  modalErrorText: {
+    ...typography.bodySm,
+    color: colors.onErrorContainer,
+    flex: 1,
+    fontSize: 12,
+  },
+  modalSectionLabel: {
+    ...typography.labelCaps,
+    fontSize: 10,
+    color: '#5F6368',
+    fontWeight: '700',
+    marginBottom: 6,
+    letterSpacing: 0.5,
+  },
+  quickAccountItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    padding: 10,
+    borderRadius: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(26, 115, 232, 0.2)',
+  },
+  accountAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#1A73E8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountAvatarText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  accountName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#202124',
+  },
+  accountEmail: {
+    fontSize: 11,
+    color: '#5F6368',
+  },
+  modalInputGroup: {
+    marginBottom: 14,
+  },
+  modalInputLabel: {
+    ...typography.labelCaps,
+    color: '#3C4043',
+    fontSize: 11,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  modalInput: {
+    backgroundColor: '#F1F3F4',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 48,
+    fontSize: 14,
+    color: '#202124',
+  },
+  confirmGoogleBtn: {
+    backgroundColor: '#1A73E8',
+    borderRadius: 16,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  confirmGoogleText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
 });
+

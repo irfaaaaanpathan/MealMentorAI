@@ -1,0 +1,6 @@
+<resources>
+  <string name="app_name">MealMentor AI</string>
+  <string name="widget_master_desc">MealMentor AI - Daily Master Overview Bento Dashboard</string>
+  <string name="widget_trackers_desc">MealMentor AI - Quick Steps, Hydration and Calorie Tracker</string>
+  <string name="widget_scan_food_desc">MealMentor AI - Instant AI Food Scanner</string>
+</resources>

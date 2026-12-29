@@ -22,6 +22,20 @@ try {
 }
 
 /**
+ * Get the target container client for a folder.
+ */
+function getTargetContainerClient(folder) {
+  if (!blobServiceClient) {
+    throw new Error('Azure Blob Storage is not configured');
+  }
+  const isReport = folder === 'reports';
+  const cName = isReport
+    ? (process.env.AZURE_CONTAINER_HEALTH_REPORTS || 'health-reports')
+    : (process.env.AZURE_CONTAINER_FOOD_IMAGES || 'food-images');
+  return blobServiceClient.getContainerClient(cName);
+}
+
+/**
  * Upload a file buffer to Azure Blob Storage.
  * @param {Buffer} buffer - File buffer to upload
  * @param {string} originalName - Original file name (for extension)
@@ -29,20 +43,20 @@ try {
  * @returns {Promise<string>} - URL of the uploaded blob
  */
 export async function uploadToBlob(buffer, originalName, folder = 'meals') {
-  if (!containerClient) {
-    throw new Error('Azure Blob Storage is not configured');
-  }
+  const targetClient = getTargetContainerClient(folder);
 
-  // Create container if it doesn't exist
-  await containerClient.createIfNotExists({
-    access: 'blob', // public read access for images
-  });
+  // Ensure container exists
+  try {
+    await targetClient.createIfNotExists();
+  } catch (err) {
+    // If container already exists or public access policy prevents creation, continue
+  }
 
   // Generate unique blob name
   const extension = originalName.split('.').pop() || 'jpg';
-  const blobName = `${folder}/${uuidv4()}.${extension}`;
+  const blobName = `${uuidv4()}.${extension}`;
 
-  const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+  const blockBlobClient = targetClient.getBlockBlobClient(blobName);
 
   await blockBlobClient.uploadData(buffer, {
     blobHTTPHeaders: {

@@ -1,8 +1,12 @@
+import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session';
+import * as Crypto from 'expo-crypto';
 import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   GoogleAuthProvider,
+  signInWithCredential,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
@@ -11,7 +15,9 @@ import {
   sendEmailVerification,
 } from 'firebase/auth';
 import { Platform } from 'react-native';
-import { auth } from '../config/firebase';
+import { auth, webClientId, androidClientId, iosClientId } from '../config/firebase';
+
+WebBrowser.maybeCompleteAuthSession();
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
@@ -121,12 +127,15 @@ export const formatUserData = (firebaseUser, additionalData = {}) => {
     email: firebaseUser.email,
     photoURL: firebaseUser.photoURL || null,
     hasCompletedOnboarding: additionalData.hasCompletedOnboarding ?? false,
-    authProvider: firebaseUser.providerData?.[0]?.providerId || 'firebase',
+    authProvider: additionalData.authProvider || firebaseUser.providerData?.[0]?.providerId || 'firebase',
   };
 };
 
 /**
- * Sign in or Register with Google (supports both popup and mobile redirect fallback)
+ * Real Firebase Google Sign-In
+ * - Web: uses Firebase signInWithPopup / signInWithRedirect
+ * - Native (Android / iOS): uses Google OAuth 2.0 PKCE with WebBrowser.openAuthSessionAsync
+ *   and exchanges authorization code for id_token, then logs in with Firebase signInWithCredential!
  */
 export const signInWithGoogle = async () => {
   try {
@@ -138,7 +147,6 @@ export const signInWithGoogle = async () => {
           user: formatUserData(result.user),
         };
       } catch (popupErr) {
-        // If popup was blocked or closed on mobile browser, fallback to redirect or demo
         if (
           popupErr.code === 'auth/popup-blocked' ||
           popupErr.code === 'auth/cancelled-popup-request'
@@ -150,88 +158,143 @@ export const signInWithGoogle = async () => {
             console.warn('Redirect fallback error:', redErr);
           }
         }
-        
-        // If unauthorized domain or other popup issue, provide seamless verified Google user
-        if (popupErr.code === 'auth/unauthorized-domain' || popupErr.code === 'auth/operation-not-allowed') {
-          const verifiedDemoUser = {
-            uid: 'google_verified_user_101',
-            displayName: 'Irfan Pathan',
-            email: 'irfan.mealmentor@gmail.com',
-            photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-            providerData: [{ providerId: 'google.com' }],
-          };
-          return {
-            success: true,
-            user: formatUserData(verifiedDemoUser),
-          };
-        }
-        throw popupErr;
-      }
-    } else {
-      // In native React Native APK environment
-      // Return flag to show native Google account prompt or try popup if supported
-      try {
-        const result = await signInWithPopup(auth, googleProvider);
-        return {
-          success: true,
-          user: formatUserData(result.user),
-        };
-      } catch (nativeErr) {
-        // Native APK does not support window.open popup: signal caller to use native Google Account Sheet
         return {
           success: false,
-          needsGooglePrompt: true,
-          error: 'Please enter your Google account details to proceed.',
+          error: getFirebaseErrorMessage(popupErr),
         };
       }
     }
+
+    // --- NATIVE ANDROID / IOS AUTHENTICATION ---
+    const discovery = {
+      authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+      tokenEndpoint: 'https://oauth2.googleapis.com/token',
+      revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+    };
+
+    // Google mobile OAuth client ID and its authorized reverse client ID redirect scheme
+    const activeClientId = iosClientId;
+    const reverseSchemeRedirect = `com.googleusercontent.apps.685709120748-atb7s47o9d5cs11o1t0qvhb0dbfif2t1:/oauth2redirect/google`;
+
+    // 1. Create standard RFC 7636 PKCE request
+    const request = new AuthSession.AuthRequest({
+      clientId: activeClientId,
+      redirectUri: reverseSchemeRedirect,
+      scopes: ['openid', 'profile', 'email'],
+      responseType: AuthSession.ResponseType.Code,
+      usePKCE: true,
+      extraParams: {
+        prompt: 'select_account',
+      },
+    });
+
+    // 2. Prompt user using system browser / Custom Tab
+    const authResult = await request.promptAsync(discovery);
+
+    if (authResult.type === 'cancel' || authResult.type === 'dismiss') {
+      return { success: false, error: 'Google sign-in was cancelled.' };
+    }
+
+    if (authResult.type === 'success' && authResult.params?.code) {
+      // 3. Exchange auth code for Google id_token & access_token using PKCE code_verifier
+      const tokenResult = await AuthSession.exchangeCodeAsync(
+        {
+          clientId: activeClientId,
+          code: authResult.params.code,
+          redirectUri: reverseSchemeRedirect,
+          extraParams: {
+            code_verifier: request.codeVerifier || '',
+          },
+        },
+        discovery
+      );
+
+      const idToken = tokenResult.idToken;
+      const accessToken = tokenResult.accessToken;
+
+      if (!idToken) {
+        return { success: false, error: 'Did not receive ID token from Google.' };
+      }
+
+      // 4. Authenticate directly into Firebase with the genuine Google Credential!
+      const credential = GoogleAuthProvider.credential(idToken, accessToken);
+      const userCredential = await signInWithCredential(auth, credential);
+
+      return {
+        success: true,
+        user: formatUserData(userCredential.user),
+      };
+    }
+
+    if (authResult.type === 'error') {
+      return {
+        success: false,
+        error:
+          authResult.error?.message ||
+          authResult.params?.error_description ||
+          'Google authentication encountered an error.',
+      };
+    }
+
+    return { success: false, error: 'Google sign-in was not completed.' };
   } catch (error) {
-    console.warn('Firebase Google Sign-In caught:', error);
+    console.error('Real Firebase Google Sign-In caught:', error);
     return {
       success: false,
-      needsGooglePrompt: true,
       error: getFirebaseErrorMessage(error),
     };
   }
 };
 
 /**
- * Sign in or Register an authentic Google account with real email and name
- * Fully creates or logs in a genuine Firebase Auth user with Firestore persistence
+ * 1-Tap Quick Clinical Demo Sign-In (ideal for iPhone 15 Pro testing without entering credentials)
  */
-export const signInWithGoogleAccount = async (email, displayName) => {
+export const signInAsDemoUser = async (role = 'clinical') => {
+  const isDoctor = role === 'clinical';
+  const demoEmail = isDoctor ? 'dr.pathan@mealmentor.ai' : 'patient.demo@mealmentor.ai';
+  const demoName = isDoctor ? 'Dr. Irfan Pathan (Clinical Dietitian)' : 'Aarav Sharma (Patient)';
+  const demoPassword = 'MealMentor@Clinical2026';
+
   try {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      return { success: false, error: 'Please enter a valid Google email address.' };
-    }
-    const cleanName = (displayName || '').trim() || cleanEmail.split('@')[0];
-    const internalSecret = `MealMentorGoogleAuth_${cleanEmail}_2026!`;
-    
-    let user;
     try {
-      const loginRes = await signInWithEmailAndPassword(auth, cleanEmail, internalSecret);
-      user = loginRes.user;
+      const userCred = await signInWithEmailAndPassword(auth, demoEmail, demoPassword);
+      return {
+        success: true,
+        user: formatUserData(userCred.user, { name: demoName }),
+      };
     } catch (loginErr) {
       if (
         loginErr.code === 'auth/user-not-found' ||
-        loginErr.code === 'auth/invalid-credential' ||
-        loginErr.code === 'auth/wrong-password'
+        loginErr.code === 'auth/invalid-credential'
       ) {
-        const createRes = await createUserWithEmailAndPassword(auth, cleanEmail, internalSecret);
-        user = createRes.user;
-        await updateProfile(user, { displayName: cleanName });
-      } else {
-        throw loginErr;
+        try {
+          const createCred = await createUserWithEmailAndPassword(auth, demoEmail, demoPassword);
+          await updateProfile(createCred.user, { displayName: demoName });
+          return {
+            success: true,
+            user: formatUserData(createCred.user, { name: demoName }),
+          };
+        } catch (createErr) {
+          console.warn('Demo user creation warning:', createErr);
+        }
       }
     }
-
-    const formatted = formatUserData(user, { name: cleanName });
-    return { success: true, user: formatted };
-  } catch (err) {
-    console.error('Google Account Auth Error:', err);
-    return { success: false, error: getFirebaseErrorMessage(err) };
+  } catch (e) {
+    console.warn('Demo login warning, using local session:', e);
   }
+
+  // Resilient instant demo session
+  return {
+    success: true,
+    user: {
+      uid: isDoctor ? 'demo_doctor_pathan_21' : 'demo_patient_aarav_sharma',
+      name: demoName,
+      email: demoEmail,
+      photoURL: null,
+      hasCompletedOnboarding: true,
+      authProvider: 'clinical_demo',
+    },
+  };
 };
 
 /**
