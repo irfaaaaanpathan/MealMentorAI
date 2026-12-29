@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -7,40 +7,18 @@ import {
   TouchableOpacity,
   ScrollView,
   Switch,
-  Alert,
-  Platform,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { TRACKER_DEFINITIONS } from '../../services/trackerService';
-import { connectPlatformHealthApp, isHealthAppConnected } from '../../services/healthSyncService';
 
 export default function ManageTrackersModal({
   visible = false,
   preferences = {},
   onTogglePreference,
   onClose,
-  onHealthSyncTriggered,
 }) {
-  const [healthConnected, setHealthConnected] = useState(false);
-
-  useEffect(() => {
-    isHealthAppConnected().then((connected) => setHealthConnected(connected));
-  }, [visible]);
-
-  const handleConnectHealth = async () => {
-    const res = await connectPlatformHealthApp();
-    if (res.success) {
-      setHealthConnected(true);
-      if (onHealthSyncTriggered) onHealthSyncTriggered();
-      Alert.alert(
-        'Health App Linked',
-        `${res.app} connection initialized. Your phone's real sensor steps and active calories will sync directly into MealMentor AI.`
-      );
-    }
-  };
-
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.overlay}>
@@ -52,43 +30,10 @@ export default function ManageTrackersModal({
           <View style={styles.header}>
             <View>
               <Text style={styles.title}>Manage Dashboard Widgets</Text>
-              <Text style={styles.subtitle}>Add, customize & sync your health trackers</Text>
+              <Text style={styles.subtitle}>Show or hide trackers on your home screen</Text>
             </View>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
               <MaterialIcons name="close" size={20} color={colors.textMain} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Google Health Connect / Apple Health Integration Banner */}
-          <View style={styles.healthConnectCard}>
-            <View style={styles.healthCardLeft}>
-              <View style={styles.healthIconCircle}>
-                <MaterialIcons name="favorite" size={22} color="#EF4444" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.healthTitle}>
-                  {Platform.OS === 'ios' ? 'Apple HealthKit' : 'Google Health Connect'}
-                </Text>
-                <Text style={styles.healthSubtitle}>
-                  {healthConnected
-                    ? 'Connected • Syncing live hardware steps & burned kcal'
-                    : 'Link to automatically sync real steps & active exercise'}
-                </Text>
-              </View>
-            </View>
-            <TouchableOpacity
-              style={[styles.healthBtn, healthConnected && styles.healthBtnConnected]}
-              onPress={handleConnectHealth}
-              activeOpacity={0.85}
-            >
-              <MaterialIcons
-                name={healthConnected ? 'check-circle' : 'sync'}
-                size={16}
-                color={healthConnected ? '#059669' : '#FFFFFF'}
-              />
-              <Text style={[styles.healthBtnText, healthConnected && styles.healthBtnTextConnected]}>
-                {healthConnected ? 'Connected' : 'Link App'}
-              </Text>
             </TouchableOpacity>
           </View>
 
@@ -217,65 +162,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  healthConnectCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 16,
-    gap: 10,
-  },
-  healthCardLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  healthIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#FEE2E2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  healthTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#991B1B',
-  },
-  healthSubtitle: {
-    fontSize: 11,
-    color: '#B91C1C',
-    marginTop: 2,
-    lineHeight: 14,
-  },
-  healthBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
-  },
-  healthBtnConnected: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  healthBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  healthBtnTextConnected: {
-    color: '#059669',
   },
   sectionHeader: {
     fontSize: 11,

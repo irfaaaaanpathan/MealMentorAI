@@ -1,12 +1,23 @@
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, SafeAreaView, StatusBar, Alert, ActivityIndicator, Text, Platform, Linking } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  View,
+  StyleSheet,
+  StatusBar,
+  Alert,
+  ActivityIndicator,
+  Text,
+  Linking,
+  BackHandler,
+  AppState,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import TopAppBar from '../components/TopAppBar';
 import BottomNavBar from '../components/BottomNavBar';
+import NotificationsModal from '../components/NotificationsModal';
 import WelcomeScreen from '../screens/WelcomeScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
@@ -26,6 +37,7 @@ import {
   saveUserProfile,
   subscribeToUserProfile,
   logMeal,
+  updateMeal,
   subscribeToMeals,
   deleteMeal,
   saveWaterIntake,
@@ -41,12 +53,52 @@ import {
 } from '../services/trackerService';
 import { syncWidgetsWithApp } from '../services/widgetService';
 import {
+  syncFirebaseUserWithAzure,
   logMealToAzure,
-  getMealsFromAzure,
+  updateMealInAzure,
+  getMealHistoryFromAzure,
   deleteMealFromAzure,
+  getWaterFromAzure,
   saveWaterToAzure,
+  getProfileFromAzure,
   saveProfileToAzure,
+  getTrackersFromAzure,
+  saveTrackersToAzure,
+  clearAzureTokenCache,
 } from '../services/azureStorageService';
+import { getLocalDateString, normalizeMealDate } from '../utils/dateUtils';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
+import {
+  fetchUserNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  requestAndroidPushPermission,
+  triggerNativePopupIfNew,
+} from '../services/notificationService';
+
+const MEALS_CACHE_KEY = (uid) => `mealmentor_meals_${uid}`;
+
+function mergeMealsByIdentity(primaryMeals = [], secondaryMeals = []) {
+  const merged = [...primaryMeals];
+  for (const item of secondaryMeals) {
+    const exists = merged.some(
+      (m) =>
+        m.id === item.id ||
+        (item.localId && (m.localId === item.localId || m.id === item.localId)) ||
+        (m.localId && (item.id === m.localId || item.localId === m.localId)) ||
+        (m.title === item.title && m.time === item.time && normalizeMealDate(m) === normalizeMealDate(item))
+    );
+    if (!exists) {
+      merged.push(item);
+    }
+  }
+  merged.sort((a, b) => {
+    const dateCmp = String(normalizeMealDate(b)).localeCompare(String(normalizeMealDate(a)));
+    if (dateCmp !== 0) return dateCmp;
+    return String(b.createdAtIso || '').localeCompare(String(a.createdAtIso || ''));
+  });
+  return merged;
+}
 
 export default function AppNavigator() {
   const [authView, setAuthView] = useState('welcome');
@@ -56,13 +108,30 @@ export default function AppNavigator() {
   const [currentUser, setCurrentUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [pendingEmail, setPendingEmail] = useState('');
+  const [pendingOtpError, setPendingOtpError] = useState(null);
+  const [awaitingOtp, setAwaitingOtp] = useState(false);
   const [showEditGoals, setShowEditGoals] = useState(false);
 
-  // Real Dynamic State: Logged Meals & Hydration (persisted per user in Firestore)
+  const awaitingOtpRef = useRef(false);
+  useEffect(() => {
+    awaitingOtpRef.current = awaitingOtp;
+  }, [awaitingOtp]);
+
+  const handleSignupStart = () => {
+    awaitingOtpRef.current = true;
+    setAwaitingOtp(true);
+  };
+
+  const handleSignupCancel = () => {
+    awaitingOtpRef.current = false;
+    setAwaitingOtp(false);
+  };
+
+  const { isKeyboardVisible } = useKeyboardHeight();
+
+  // Profile-scoped state: Meals, Water, Trackers
   const [meals, setMeals] = useState([]);
   const [waterGlasses, setWaterGlasses] = useState(0);
-
-  // Modular Health Trackers State (Healthify-style)
   const [trackerPrefs, setTrackerPrefs] = useState(DEFAULT_TRACKER_PREFS);
   const [trackersData, setTrackersData] = useState(DEFAULT_TRACKER_DATA);
 
@@ -70,7 +139,116 @@ export default function AppNavigator() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [previousTab, setPreviousTab] = useState('dashboard');
 
-  // Listen for Deep Link from Android Home Screen Widgets (e.g. Scan Food widget: mealmentorai://scan)
+  // Notifications state (in-app modal + Android system popup triggers)
+  const [notifications, setNotifications] = useState([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+
+  const syncNotifications = useCallback(async (userObj, triggerNative = true) => {
+    if (!userObj?.uid) return;
+    const res = await fetchUserNotifications(userObj.uid, userObj);
+    if (res) {
+      setNotifications(res.notifications);
+      setUnreadNotifCount(res.unreadCount);
+      if (triggerNative) {
+        await triggerNativePopupIfNew(userObj.uid, res.notifications);
+      }
+    }
+  }, []);
+
+  const hydrateFromAzure = useCallback(async (userObj) => {
+    if (!userObj?.uid) return;
+    try {
+      const syncRes = await syncFirebaseUserWithAzure(userObj);
+      const azProfile = syncRes?.profile || (await getProfileFromAzure(userObj.uid, userObj));
+      if (azProfile) {
+        setUserProfile((prev) => ({ ...(prev || {}), ...azProfile }));
+        if (azProfile.hasCompletedOnboarding || azProfile.onboardingCompleted) {
+          setHasCompletedOnboarding(true);
+        }
+      }
+
+      const [azMealsRes, azWater, azTrackers] = await Promise.all([
+        getMealHistoryFromAzure(userObj.uid, userObj),
+        getWaterFromAzure(userObj.uid, null, userObj),
+        getTrackersFromAzure(userObj.uid, null, userObj),
+      ]);
+      syncNotifications(userObj, true).catch(() => { });
+
+      if (azMealsRes?.success && Array.isArray(azMealsRes.meals)) {
+        setMeals((prev) => {
+          const merged = mergeMealsByIdentity(azMealsRes.meals, prev);
+          AsyncStorage.setItem(MEALS_CACHE_KEY(userObj.uid), JSON.stringify(merged.slice(0, 150))).catch(() => { });
+          return merged;
+        });
+      }
+
+      if (typeof azWater === 'number') {
+        setWaterGlasses(azWater);
+      }
+
+      if (azTrackers) {
+        if (azTrackers.trackerData && Object.keys(azTrackers.trackerData).length > 0) {
+          setTrackersData((prev) => {
+            const next = { ...DEFAULT_TRACKER_DATA, ...prev, ...azTrackers.trackerData };
+            saveDailyTrackersData(userObj.uid, next).catch(() => { });
+            return next;
+          });
+        }
+        if (azTrackers.trackerPrefs && Object.keys(azTrackers.trackerPrefs).length > 0) {
+          setTrackerPrefs((prev) => {
+            const next = { ...DEFAULT_TRACKER_PREFS, ...prev, ...azTrackers.trackerPrefs };
+            saveTrackerPreferences(userObj.uid, next).catch(() => { });
+            return next;
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('Azure hydration notice:', err.message);
+    }
+  }, []);
+
+  // Re-sync from Azure whenever app returns to foreground (e.g. after backgrounding or RAM pressure)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && isAuthenticated && currentUser?.uid) {
+        hydrateFromAzure(currentUser);
+      }
+    });
+    return () => sub.remove();
+  }, [isAuthenticated, currentUser, hydrateFromAzure]);
+
+  // Handle Android hardware back button cleanly inside app navigation
+  useEffect(() => {
+    const onBackPress = () => {
+      if (showEditGoals) {
+        setShowEditGoals(false);
+        return true;
+      }
+      if (!isAuthenticated) {
+        if (authView === 'verify_otp') {
+          setAwaitingOtp(false);
+          setAuthView('register');
+          return true;
+        }
+        if (authView === 'login' || authView === 'register') {
+          setAuthView('welcome');
+          return true;
+        }
+        return false;
+      }
+      if (activeTab !== 'dashboard') {
+        setActiveTab('dashboard');
+        return true;
+      }
+      return false;
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [showEditGoals, isAuthenticated, authView, activeTab]);
+
+  // Listen for Deep Link from Android Home Screen Widgets
   useEffect(() => {
     const handleDeepLink = (event) => {
       if (event?.url && event.url.toLowerCase().includes('scan')) {
@@ -78,11 +256,13 @@ export default function AppNavigator() {
       }
     };
 
-    Linking.getInitialURL().then((initialUrl) => {
-      if (initialUrl && initialUrl.toLowerCase().includes('scan')) {
-        setActiveTab('scan');
-      }
-    });
+    Linking.getInitialURL()
+      .then((initialUrl) => {
+        if (initialUrl && initialUrl.toLowerCase().includes('scan')) {
+          setActiveTab('scan');
+        }
+      })
+      .catch(() => { });
 
     const subscription = Linking.addEventListener('url', handleDeepLink);
     return () => {
@@ -92,60 +272,52 @@ export default function AppNavigator() {
     };
   }, []);
 
-  // Preload cached meals immediately from local storage so meals never vanish on startup
+  // Keep Android Home Screen Widgets updated with live calories, water, steps, sleep, & workout
   useEffect(() => {
-    AsyncStorage.getItem('mealmentor_global_meals').then((stored) => {
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setMeals(parsed);
-          }
-        } catch (e) {}
-      }
-    });
-  }, []);
-
-  // Keep all Android Home Screen Widgets updated with live calories, water, steps, sleep, & workout
-  useEffect(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const todayMeals = meals.filter((m) => m.date === today || !m.date);
+    const today = getLocalDateString();
+    const todayMeals = meals.filter((m) => normalizeMealDate(m) === today);
     const totalCalories = todayMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
-    const targetCalories = userProfile?.dailyCalorieTarget || 2100;
+    const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
 
     syncWidgetsWithApp({
       calories: totalCalories,
-      targetCalories: targetCalories,
-      steps: trackersData?.steps?.current || 0,
+      targetCalories,
+      steps: trackersData?.steps?.count || 0,
       targetSteps: trackersData?.steps?.target || 8000,
       water: waterGlasses || 0,
-      targetWater: 8,
-      sleep: trackersData?.sleep?.current || 0,
+      targetWater: trackersData?.hydration?.target || 8,
+      sleep: trackersData?.sleep?.hours || 0,
       targetSleep: trackersData?.sleep?.target || 8,
-      workout: trackersData?.workout?.current || 0,
+      workout: trackersData?.workout?.minutes || 0,
     });
   }, [meals, waterGlasses, trackersData, userProfile?.dailyCalorieTarget]);
 
   // Subscribe to Firebase Auth state on mount
   useEffect(() => {
-    // Check if returning from OAuth redirect
-    checkRedirectResult().then((res) => {
-      if (res && res.success && res.user) {
-        setCurrentUser(res.user);
-        setIsAuthenticated(true);
-      }
-    });
+    checkRedirectResult()
+      .then((res) => {
+        if (res && res.success && res.user) {
+          setCurrentUser(res.user);
+          if (!awaitingOtpRef.current) {
+            setIsAuthenticated(true);
+          }
+        }
+      })
+      .catch(() => { });
 
     const unsubscribe = subscribeToAuthChanges((user) => {
       if (user) {
         setCurrentUser(user);
-        setIsAuthenticated(true);
+        if (!awaitingOtpRef.current) {
+          setIsAuthenticated(true);
+        }
       } else {
         setCurrentUser(null);
         setIsAuthenticated(false);
         setUserProfile(null);
         setMeals([]);
         setWaterGlasses(0);
+        setHasCompletedOnboarding(false);
       }
       setIsAuthLoading(false);
     });
@@ -153,93 +325,149 @@ export default function AppNavigator() {
     return () => unsubscribe();
   }, []);
 
-  // Request all necessary permissions upfront on startup for Android/iOS
+  // Hydrate profile, meals, water, and trackers from Azure PostgreSQL + Firestore for the active user profile
   useEffect(() => {
-    if (Platform.OS !== 'web') {
-      (async () => {
-        try {
-          const { requestCameraPermissionsAsync } = await import('expo-camera');
-          if (requestCameraPermissionsAsync) {
-            await requestCameraPermissionsAsync();
-          }
-          const { requestCameraPermissionsAsync: reqImgCam, requestMediaLibraryPermissionsAsync } = await import('expo-image-picker');
-          if (reqImgCam) {
-            await reqImgCam();
-          }
-          if (requestMediaLibraryPermissionsAsync) {
-            await requestMediaLibraryPermissionsAsync();
-          }
-        } catch (e) {
-          console.warn('Startup permission request notice:', e);
-        }
-      })();
-    }
-  }, []);
+    if (!currentUser?.uid || awaitingOtp) return;
 
-  // Sync profile, meals, and water from Firestore whenever user is logged in
-  useEffect(() => {
-    if (!currentUser?.uid) return;
+    // 1. Hydrate from Azure PostgreSQL for this profile
+    hydrateFromAzure(currentUser);
+    requestAndroidPushPermission().catch(() => { });
 
+    // Poll notifications every 15s while app is open so owner pushes pop up promptly
+    const notifInterval = setInterval(() => {
+      syncNotifications(currentUser, true).catch(() => { });
+    }, 15000);
+
+    // 2. Also keep Firestore real-time listeners active
     const unsubProfile = subscribeToUserProfile(currentUser.uid, (profile) => {
       if (profile) {
-        setUserProfile(profile);
-        setHasCompletedOnboarding(true);
+        setUserProfile((prev) => ({ ...(prev || {}), ...profile }));
+        if (profile.hasCompletedOnboarding || profile.onboardingCompleted) {
+          setHasCompletedOnboarding(true);
+        }
       }
     });
 
-    // Real-time listener for meals logged to Cloud Firestore
     const unsubMeals = subscribeToMeals(currentUser.uid, (cloudMeals) => {
-      if (cloudMeals) {
-        setMeals(cloudMeals);
+      if (Array.isArray(cloudMeals)) {
+        setMeals((prev) => mergeMealsByIdentity(prev, cloudMeals));
       }
     });
 
-    // Real-time listener for today's water intake
     const unsubWater = subscribeToWaterIntake(currentUser.uid, (glasses) => {
-      setWaterGlasses(glasses || 0);
+      setWaterGlasses((prev) => (glasses > 0 ? glasses : prev));
     });
 
-    // Load custom tracker preferences and daily health stats
     getTrackerPreferences(currentUser.uid).then((prefs) => {
-      if (prefs) setTrackerPrefs(prefs);
+      if (prefs) setTrackerPrefs((prev) => ({ ...prev, ...prefs }));
     });
     getDailyTrackersData(currentUser.uid).then((data) => {
-      if (data) setTrackersData(data);
+      if (data) setTrackersData((prev) => ({ ...prev, ...data }));
     });
 
     return () => {
+      clearInterval(notifInterval);
       unsubProfile();
       unsubMeals();
       unsubWater();
     };
-  }, [currentUser?.uid]);
+  }, [currentUser?.uid, awaitingOtp, hydrateFromAzure, syncNotifications]);
 
-  const handleUpdateTrackerData = async (newData) => {
-    setTrackersData(newData);
-    if (currentUser?.uid) {
-      await saveDailyTrackersData(currentUser.uid, newData);
-    }
+  const handleUpdateTrackerData = (updater) => {
+    setTrackersData((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (!next || typeof next !== 'object') return prev;
+      if (currentUser?.uid) {
+        saveDailyTrackersData(currentUser.uid, next).catch(() => { });
+        saveTrackersToAzure(currentUser.uid, { trackerData: next }, null, currentUser).catch(() => { });
+      }
+      return next;
+    });
   };
 
   const handleUpdateTrackerPreferences = async (newPrefs) => {
     setTrackerPrefs(newPrefs);
     if (currentUser?.uid) {
       await saveTrackerPreferences(currentUser.uid, newPrefs);
+      saveTrackersToAzure(currentUser.uid, { trackerPrefs: newPrefs }, null, currentUser).catch(() => { });
     }
   };
 
+  const handleHealthSynced = (metrics) => {
+    if (!metrics) return;
+    if (metrics.waterGlasses > 0) {
+      handleUpdateWater(metrics.waterGlasses);
+    }
+    handleUpdateTrackerData((prev) => {
+      const nextSteps = metrics.steps > 0 ? metrics.steps : prev?.steps?.count || 0;
+      return {
+        ...prev,
+        steps: {
+          ...prev?.steps,
+          count: nextSteps,
+          distanceKm: +(nextSteps * 0.00075).toFixed(2),
+          caloriesBurned: Math.round(nextSteps * 0.04),
+          isLiveSensor: true,
+        },
+        ...(metrics.sleepHours > 0
+          ? {
+            sleep: {
+              ...prev?.sleep,
+              hours: metrics.sleepHours,
+              quality:
+                metrics.sleepHours >= 7.5
+                  ? 'Optimal Rest'
+                  : metrics.sleepHours >= 6
+                    ? 'Fair Sleep'
+                    : 'Needs Rest',
+            },
+          }
+          : {}),
+        ...(metrics.workoutMinutes > 0
+          ? {
+            workout: {
+              ...prev?.workout,
+              minutes: metrics.workoutMinutes,
+              calories: metrics.workoutCalories || Math.round(metrics.workoutMinutes * 5.5),
+              type: 'Health Connect Sync',
+            },
+          }
+          : {}),
+        ...(metrics.weightKg > 0
+          ? {
+            weight: {
+              ...prev?.weight,
+              current: metrics.weightKg,
+              lastLoggedDate: 'Health Sync',
+            },
+          }
+          : {}),
+      };
+    });
+  };
+
+  // Direct login (Email or Google) — no OTP required on returning login
   const handleLoginSuccess = (userData) => {
+    setAwaitingOtp(false);
     setCurrentUser(userData);
     setIsAuthenticated(true);
   };
 
-  const handleRegisterSuccess = (userData) => {
+  // First Sign-Up (Email OR Google) — OTP is compulsory
+  const handleRegisterSuccess = (userData, otpError = null) => {
+    awaitingOtpRef.current = true;
     setCurrentUser(userData);
     setPendingEmail(userData?.email || '');
+    setPendingOtpError(otpError || null);
+    setAwaitingOtp(true);
+    setIsAuthenticated(false);
     setAuthView('verify_otp');
   };
 
   const handleOtpVerified = () => {
+    awaitingOtpRef.current = false;
+    setPendingOtpError(null);
+    setAwaitingOtp(false);
     setIsAuthenticated(true);
     setHasCompletedOnboarding(false);
     setAuthView('login');
@@ -250,10 +478,11 @@ export default function AppNavigator() {
     setHasCompletedOnboarding(true);
     setActiveTab('dashboard');
 
-    saveProfileToAzure(onboardingData).catch(() => {});
-
     if (currentUser?.uid) {
-      await saveUserProfile(currentUser.uid, onboardingData);
+      await Promise.allSettled([
+        saveProfileToAzure(onboardingData, currentUser.uid, currentUser),
+        saveUserProfile(currentUser.uid, onboardingData),
+      ]);
     }
 
     Alert.alert(
@@ -263,112 +492,198 @@ export default function AppNavigator() {
     );
   };
 
-  const handleSkipOnboarding = () => {
-    setHasCompletedOnboarding(true);
-    setActiveTab('dashboard');
-  };
-
   const handleSelectTab = (tabKey) => {
     setPreviousTab(activeTab);
     setActiveTab(tabKey);
   };
 
-  const handleSignOut = () => {
-    Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out of your account?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            await logoutUser();
-            setIsAuthenticated(false);
-            setCurrentUser(null);
-            setUserProfile(null);
-            setMeals([]);
-            setWaterGlasses(0);
-            setHasCompletedOnboarding(false);
-            setAuthView('welcome');
-            setActiveTab('dashboard');
-            setShowEditGoals(false);
-          },
-        },
-      ]
-    );
+  const handleSignOut = async () => {
+    const uid = currentUser?.uid;
+    await logoutUser();
+    if (uid) clearAzureTokenCache(uid);
+    setAwaitingOtp(false);
+    setIsAuthenticated(false);
+    setCurrentUser(null);
+    setUserProfile(null);
+    setMeals([]);
+    setWaterGlasses(0);
+    setHasCompletedOnboarding(false);
+    setAuthView('welcome');
+    setActiveTab('dashboard');
+    setShowEditGoals(false);
   };
 
   const handleUpdateGoals = async (updated) => {
     setUserProfile(updated);
     setShowEditGoals(false);
-    saveProfileToAzure(updated).catch(() => {});
     if (currentUser?.uid) {
-      await saveUserProfile(currentUser.uid, updated);
+      await Promise.allSettled([
+        saveProfileToAzure(updated, currentUser.uid, currentUser),
+        saveUserProfile(currentUser.uid, updated),
+      ]);
     }
   };
 
+  const parseMacroNum = (val) => {
+    if (typeof val === 'number' && !Number.isNaN(val)) return Math.round(val);
+    if (typeof val === 'string') {
+      const parsed = parseFloat(val);
+      return Number.isNaN(parsed) ? 0 : Math.round(parsed);
+    }
+    return 0;
+  };
+
   const handleLogMeal = async (food) => {
+    const tempId =
+      food.id && !/^p\d+$/.test(String(food.id))
+        ? String(food.id)
+        : 'meal_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+
+    const rawImage = food.imageUri || food.imageUrl || food.image || null;
+    const safeImageUri =
+      typeof rawImage === 'string' && (!rawImage.startsWith('data:') || rawImage.length < 10000)
+        ? rawImage
+        : null;
+
     const newMeal = {
-      id: food.id || 'meal_' + Date.now().toString(36),
-      title: food.title || 'Indian Meal',
+      id: tempId,
+      localId: tempId,
+      title: food.title || food.name || 'Indian Meal',
       mealType: food.mealType || 'Lunch',
       time: food.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      date: food.date || new Date().toISOString().split('T')[0],
-      calories: Number(food.calories) || 0,
-      protein: Number(food.protein) || 0,
-      carbs: Number(food.carbs) || 0,
-      fat: Number(food.fat) || 0,
-      imageUri: food.imageUri || null,
+      date: food.date ? normalizeMealDate(food) : getLocalDateString(),
+      calories: parseMacroNum(food.calories),
+      protein: parseMacroNum(food.protein),
+      carbs: parseMacroNum(food.carbs),
+      fat: parseMacroNum(food.fat),
+      fiber: parseMacroNum(food.fiber),
+      imageUri: safeImageUri,
+      createdAtIso: new Date().toISOString(),
     };
 
     setMeals((prev) => {
       const updated = [newMeal, ...prev.filter((m) => m.id !== newMeal.id)];
-      AsyncStorage.setItem('mealmentor_global_meals', JSON.stringify(updated.slice(0, 50))).catch(() => {});
+      if (currentUser?.uid) {
+        AsyncStorage.setItem(MEALS_CACHE_KEY(currentUser.uid), JSON.stringify(updated.slice(0, 150))).catch(() => { });
+      }
       return updated;
     });
 
-    // Azure Cloud Storage & PostgreSQL Database persistence
-    logMealToAzure(newMeal).catch((e) => console.warn('Azure logMeal notice:', e));
+    setActiveTab('dashboard');
 
     if (currentUser?.uid) {
-      await logMeal(currentUser.uid, newMeal);
+      const [azRes, fsRes] = await Promise.allSettled([
+        logMealToAzure(newMeal, currentUser.uid, currentUser),
+        logMeal(currentUser.uid, newMeal),
+      ]);
+
+      const azureId = azRes.status === 'fulfilled' ? azRes.value?.meal?.azureId : null;
+      const fsId = fsRes.status === 'fulfilled' ? fsRes.value?.id : null;
+      const resolvedId = azureId || fsId;
+
+      if (resolvedId && resolvedId !== tempId) {
+        setMeals((prev) => {
+          const updated = prev.map((m) =>
+            m.id === tempId || m.localId === tempId
+              ? { ...m, id: resolvedId, azureId: azureId || m.azureId, azureSynced: Boolean(azureId) }
+              : m
+          );
+          AsyncStorage.setItem(MEALS_CACHE_KEY(currentUser.uid), JSON.stringify(updated.slice(0, 150))).catch(() => { });
+          return updated;
+        });
+      }
     }
 
-    setActiveTab('dashboard');
     Alert.alert(
       'Meal Logged',
-      `${newMeal.title} (${newMeal.calories} kcal) added to your daily nutrition records.`,
+      `${newMeal.title} (${newMeal.calories} kcal) saved to your profile diary.`,
       [{ text: 'View Dashboard' }]
     );
   };
 
-  const handleDeleteMeal = async (mealId) => {
+  const handleUpdateMeal = async (mealId, updatedFields) => {
+    if (!mealId) return;
+    const cleanUpdates = {
+      ...updatedFields,
+      date: updatedFields.date ? normalizeMealDate({ date: updatedFields.date }) : undefined,
+    };
+
+    let targetMeal = null;
     setMeals((prev) => {
-      const filtered = prev.filter((m) => m.id !== mealId);
-      AsyncStorage.setItem('mealmentor_global_meals', JSON.stringify(filtered.slice(0, 50))).catch(() => {});
+      const updated = prev.map((m) => {
+        if (m.id === mealId || m.localId === mealId) {
+          targetMeal = m;
+          return { ...m, ...cleanUpdates };
+        }
+        return m;
+      });
+      if (currentUser?.uid) {
+        AsyncStorage.setItem(MEALS_CACHE_KEY(currentUser.uid), JSON.stringify(updated.slice(0, 150))).catch(() => { });
+      }
+      return updated;
+    });
+
+    if (currentUser?.uid) {
+      const azTarget = targetMeal?.azureId || targetMeal?.localId || mealId;
+      await Promise.allSettled([
+        updateMealInAzure(currentUser.uid, azTarget, cleanUpdates, currentUser),
+        updateMeal(currentUser.uid, mealId, cleanUpdates),
+      ]);
+    }
+  };
+
+  const handleDeleteMeal = async (mealId) => {
+    if (!mealId) return;
+    let targetMeal = null;
+    setMeals((prev) => {
+      targetMeal = prev.find((m) => m.id === mealId || m.localId === mealId) || null;
+      const filtered = prev.filter((m) => m.id !== mealId && m.localId !== mealId);
+      if (currentUser?.uid) {
+        AsyncStorage.setItem(MEALS_CACHE_KEY(currentUser.uid), JSON.stringify(filtered.slice(0, 150))).catch(() => { });
+      }
       return filtered;
     });
-    deleteMealFromAzure(mealId).catch(() => {});
+
     if (currentUser?.uid) {
-      await deleteMeal(currentUser.uid, mealId);
+      const azTarget = targetMeal?.azureId || targetMeal?.localId || mealId;
+      await Promise.allSettled([
+        deleteMealFromAzure(azTarget, currentUser.uid, currentUser),
+        deleteMeal(currentUser.uid, mealId),
+      ]);
     }
   };
 
   const handleUpdateWater = async (newCount) => {
     setWaterGlasses(newCount);
-    saveWaterToAzure(newCount).catch(() => {});
     if (currentUser?.uid) {
+      saveWaterToAzure(newCount, currentUser.uid, currentUser).catch(() => { });
       await saveWaterIntake(currentUser.uid, newCount);
     }
   };
 
   const handleNotificationPress = () => {
-    Alert.alert(
-      'MealMentor AI Nudge',
-      'Time for your hydration and macro check. Keep your metabolic goals on track.',
-      [{ text: 'Dismiss' }]
+    setShowNotificationsModal(true);
+    if (currentUser?.uid) {
+      syncNotifications(currentUser, false).catch(() => { });
+    }
+  };
+
+  const handleMarkNotificationRead = async (notificationId) => {
+    setNotifications((prev) =>
+      prev.filter((n) => String(n.id) !== String(notificationId))
     );
+    setUnreadNotifCount((prev) => Math.max(0, prev - 1));
+    if (currentUser?.uid) {
+      await markNotificationRead(currentUser.uid, notificationId, currentUser);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    setNotifications([]);
+    setUnreadNotifCount(0);
+    if (currentUser?.uid) {
+      await markAllNotificationsRead(currentUser.uid, currentUser);
+    }
   };
 
   // Auth Loading Splash Screen
@@ -383,76 +698,79 @@ export default function AppNavigator() {
     );
   }
 
-  // 1. Unauthenticated Auth Flows (Welcome -> Login / Register -> Verify OTP)
+  // 1. Unauthenticated Auth Flows (Welcome -> Login / Register -> Mandatory Verify OTP)
   if (!isAuthenticated) {
     return (
-      <SafeAreaProvider style={{ flex: 1 }}>
-        <SafeAreaView style={styles.safeArea}>
-          <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-          {authView === 'welcome' && (
-            <WelcomeScreen
-              onGetStarted={() => setAuthView('register')}
-              onNavigateToLogin={() => setAuthView('login')}
-            />
-          )}
-          {authView === 'login' && (
-            <LoginScreen
-              onLoginSuccess={handleLoginSuccess}
-              onNavigateToRegister={() => setAuthView('register')}
-              onForgotPassword={() => Alert.alert('Password Reset', 'A password reset link will be sent to your email.')}
-            />
-          )}
-          {authView === 'register' && (
-            <RegisterScreen
-              onRegisterSuccess={handleRegisterSuccess}
-              onNavigateToLogin={() => setAuthView('login')}
-            />
-          )}
-          {authView === 'verify_otp' && (
-            <VerifyOtpScreen
-              email={pendingEmail}
-              onVerified={handleOtpVerified}
-              onBack={() => setAuthView('register')}
-            />
-          )}
-        </SafeAreaView>
-      </SafeAreaProvider>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        {authView === 'welcome' && (
+          <WelcomeScreen
+            onGetStarted={() => setAuthView('register')}
+            onNavigateToLogin={() => setAuthView('login')}
+          />
+        )}
+        {authView === 'login' && (
+          <LoginScreen
+            onLoginSuccess={handleLoginSuccess}
+            onNavigateToRegister={() => setAuthView('register')}
+            onForgotPassword={() =>
+              Alert.alert('Password Reset', 'Please use your registered email or sign in with Google.')
+            }
+          />
+        )}
+        {authView === 'register' && (
+          <RegisterScreen
+            onRegisterSuccess={handleRegisterSuccess}
+            onNavigateToLogin={() => setAuthView('login')}
+            onSignupStart={handleSignupStart}
+            onSignupCancel={handleSignupCancel}
+          />
+        )}
+        {authView === 'verify_otp' && (
+          <VerifyOtpScreen
+            email={pendingEmail}
+            initialOtpError={pendingOtpError}
+            onVerifySuccess={handleOtpVerified}
+            onBackToRegister={() => {
+              awaitingOtpRef.current = false;
+              setPendingOtpError(null);
+              setAwaitingOtp(false);
+              setAuthView('register');
+            }}
+          />
+        )}
+      </SafeAreaView>
     );
   }
 
   // 2. Edit Goals Modal Screen
   if (showEditGoals) {
     return (
-      <SafeAreaProvider style={{ flex: 1 }}>
-        <SafeAreaView style={styles.safeArea}>
-          <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-          <EditGoalsScreen
-            userProfile={userProfile}
-            onSaveGoals={handleUpdateGoals}
-            onClose={() => setShowEditGoals(false)}
-          />
-        </SafeAreaView>
-      </SafeAreaProvider>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <EditGoalsScreen
+          userProfile={userProfile}
+          onSaveGoals={handleUpdateGoals}
+          onClose={() => setShowEditGoals(false)}
+        />
+      </SafeAreaView>
     );
   }
 
-  // 2. Onboarding Flow
+  // 3. Compulsory Onboarding Flow (Only Lab Report PDF is optional)
   if (!hasCompletedOnboarding) {
     return (
-      <SafeAreaProvider style={{ flex: 1 }}>
-        <SafeAreaView style={styles.safeArea}>
-          <StatusBar barStyle="dark-content" backgroundColor={colors.bgCreamSurface} />
-          <OnboardingScreen
-            currentUser={currentUser}
-            onCompleteOnboarding={handleCompleteOnboarding}
-            onSkip={handleSkipOnboarding}
-          />
-        </SafeAreaView>
-      </SafeAreaProvider>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" backgroundColor={colors.bgCreamSurface} />
+        <OnboardingScreen
+          currentUser={currentUser}
+          onCompleteOnboarding={handleCompleteOnboarding}
+        />
+      </SafeAreaView>
     );
   }
 
-  // 3. Main Application Flow
+  // 4. Main Application Flow
   const renderCurrentScreen = () => {
     switch (activeTab) {
       case 'dashboard':
@@ -467,6 +785,9 @@ export default function AppNavigator() {
             trackersData={trackersData}
             onUpdateTrackerData={handleUpdateTrackerData}
             onUpdateTrackerPreferences={handleUpdateTrackerPreferences}
+            onHealthSynced={handleHealthSynced}
+            onUpdateMeal={handleUpdateMeal}
+            onDeleteMeal={handleDeleteMeal}
             onNavigateToScan={() => handleSelectTab('scan')}
             onNavigateToChat={() => handleSelectTab('chat')}
             onNavigateToReports={() => handleSelectTab('reports')}
@@ -497,12 +818,19 @@ export default function AppNavigator() {
         return (
           <MealHistoryScreen
             meals={meals}
+            onUpdateMeal={handleUpdateMeal}
             onDeleteMeal={handleDeleteMeal}
             onNavigateToScan={() => handleSelectTab('scan')}
           />
         );
       case 'analytics':
-        return <AnalyticsScreen meals={meals} userProfile={userProfile} />;
+        return (
+          <AnalyticsScreen
+            meals={meals}
+            userProfile={userProfile}
+            onNavigateToScan={() => handleSelectTab('scan')}
+          />
+        );
       case 'suggestions':
         return (
           <SuggestionsScreen
@@ -521,6 +849,7 @@ export default function AppNavigator() {
             onLogout={handleSignOut}
             onNavigateToReports={() => handleSelectTab('reports')}
             onNavigateToAnalytics={() => handleSelectTab('analytics')}
+            onHealthSynced={handleHealthSynced}
           />
         );
       default:
@@ -535,6 +864,9 @@ export default function AppNavigator() {
             trackersData={trackersData}
             onUpdateTrackerData={handleUpdateTrackerData}
             onUpdateTrackerPreferences={handleUpdateTrackerPreferences}
+            onHealthSynced={handleHealthSynced}
+            onUpdateMeal={handleUpdateMeal}
+            onDeleteMeal={handleDeleteMeal}
             onNavigateToScan={() => handleSelectTab('scan')}
             onNavigateToChat={() => handleSelectTab('chat')}
             onNavigateToReports={() => handleSelectTab('reports')}
@@ -547,29 +879,37 @@ export default function AppNavigator() {
   };
 
   return (
-    <SafeAreaProvider style={{ flex: 1 }}>
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-        {/* Top App Bar with Clinical Brand & Avatar */}
-        <TopAppBar
-          userName={currentUser?.name || userProfile?.goalTitle || 'Health Member'}
-          userPhoto={currentUser?.photoURL || null}
-          activeTab={activeTab}
-          onNotificationPress={handleNotificationPress}
-          onProfilePress={() => handleSelectTab('profile')}
-        />
+      {/* Top App Bar with Clinical Brand & Avatar */}
+      <TopAppBar
+        currentUser={currentUser}
+        unreadCount={unreadNotifCount}
+        onNotificationPress={handleNotificationPress}
+        onProfilePress={() => handleSelectTab('profile')}
+      />
 
-        {/* Main Content Viewport */}
-        <View style={styles.content}>{renderCurrentScreen()}</View>
+      <NotificationsModal
+        visible={showNotificationsModal}
+        notifications={notifications}
+        unreadCount={unreadNotifCount}
+        onClose={() => setShowNotificationsModal(false)}
+        onMarkRead={handleMarkNotificationRead}
+        onMarkAllRead={handleMarkAllNotificationsRead}
+      />
 
-        {/* Bottom Navigation Bar */}
+      {/* Main Content Viewport */}
+      <View style={styles.content}>{renderCurrentScreen()}</View>
+
+      {/* Bottom Navigation Bar (auto-hidden when keyboard is open so typing areas stay visible) */}
+      {!isKeyboardVisible && (
         <BottomNavBar
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
         />
-      </SafeAreaView>
-    </SafeAreaProvider>
+      )}
+    </SafeAreaView>
   );
 }
 
@@ -589,14 +929,14 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   loadingTitle: {
-    ...typography.headlineSmall,
+    ...typography.headlineSm,
     color: colors.primary,
     fontWeight: '700',
     marginTop: 12,
   },
   loadingSubtitle: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
+    ...typography.bodyMd,
+    color: colors.textMuted,
     marginTop: 4,
   },
 });

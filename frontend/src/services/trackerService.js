@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import { getLocalDateString } from '../utils/dateUtils';
 
 export const TRACKER_DEFINITIONS = [
   {
@@ -159,7 +160,7 @@ export async function saveTrackerPreferences(uid = 'guest', prefs) {
  * Get today's data for all trackers
  */
 export async function getDailyTrackersData(uid = 'guest') {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDateString();
   try {
     const cached = await AsyncStorage.getItem(`mealmentor_trackers_${uid}_${today}`);
     if (cached) {
@@ -175,7 +176,10 @@ export async function getDailyTrackersData(uid = 'guest') {
  * Save updated tracker data (e.g. sleep, steps, medicine, weight, workout)
  */
 export async function saveDailyTrackersData(uid = 'guest', data) {
-  const today = new Date().toISOString().split('T')[0];
+  if (!data || typeof data !== 'object') {
+    return { success: false, error: 'Invalid tracker payload' };
+  }
+  const today = getLocalDateString();
   try {
     await AsyncStorage.setItem(`mealmentor_trackers_${uid}_${today}`, JSON.stringify(data));
     if (uid && uid !== 'guest' && db) {

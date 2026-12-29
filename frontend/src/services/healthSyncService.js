@@ -1,6 +1,7 @@
-import { Platform, Linking, Alert } from 'react-native';
+import { Platform, Linking, Alert, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const { HealthConnectBridge } = NativeModules;
 let PedometerModule = null;
 
 // Dynamically import expo-sensors Pedometer safely
@@ -38,8 +39,7 @@ export async function requestHealthPermissions() {
   try {
     const Pedometer = await getPedometer();
     if (!Pedometer) return { granted: false };
-    const perm = await Pedometer.requestPermissionsAsync();
-    return perm;
+    return await Pedometer.requestPermissionsAsync();
   } catch (e) {
     console.warn('requestHealthPermissions error:', e);
     return { granted: false };
@@ -107,39 +107,144 @@ export async function subscribeToLiveSteps(onStepUpdate) {
 }
 
 /**
- * Connect Google Health Connect (Android) or Apple HealthKit (iOS)
+ * Connect Google Health Connect / Google Fit / Samsung Health (Android) or Apple Health (iOS)
+ * and fetch today's steps, water, sleep, workout, and weight metrics.
  */
 export async function connectPlatformHealthApp() {
   if (Platform.OS === 'android') {
-    try {
-      // Check if Health Connect intent package or Play Store is available
-      const healthConnectUri = 'healthconnect://';
-      const canOpen = await Linking.canOpenURL(healthConnectUri);
-      if (canOpen) {
-        await Linking.openURL(healthConnectUri);
-      } else {
-        // Fallback to Health Connect Play Store or settings
-        await Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata');
+    let metrics = {
+      steps: 0,
+      waterGlasses: 0,
+      waterLiters: 0,
+      sleepHours: 0,
+      workoutMinutes: 0,
+      workoutCalories: 0,
+      weightKg: 0,
+    };
+    let connected = false;
+    let detectedApps = [];
+    let hcReason = null;
+
+    // 1. Request hardware activity/step sensor permission first
+    await requestHealthPermissions();
+
+    // 2. Use native HealthConnectBridge if compiled into the APK
+    if (HealthConnectBridge) {
+      try {
+        const avail = await HealthConnectBridge.getAvailability();
+        detectedApps = avail?.installedApps || [];
+
+        if (avail?.available) {
+          const hcRes = await HealthConnectBridge.requestPermissionsAndSync();
+          if (hcRes?.connected) {
+            connected = true;
+            metrics = {
+              steps: Math.round(Number(hcRes.steps) || 0),
+              waterGlasses: Math.round(Number(hcRes.waterGlasses) || 0),
+              waterLiters: Number(hcRes.waterLiters) || 0,
+              sleepHours: Number(hcRes.sleepHours) || 0,
+              workoutMinutes: Math.round(Number(hcRes.workoutMinutes) || 0),
+              workoutCalories: Math.round(Number(hcRes.workoutCalories) || 0),
+              weightKg: Number(hcRes.weightKg) || 0,
+            };
+          } else {
+            hcReason = hcRes?.reason || 'Permissions not granted';
+          }
+        } else {
+          hcReason = avail?.status || 'UNAVAILABLE';
+        }
+      } catch (err) {
+        console.warn('HealthConnectBridge error:', err);
       }
-      await AsyncStorage.setItem('@mealmentor_health_connected', 'google_health_connect');
-      return { success: true, app: 'Google Health Connect' };
-    } catch (e) {
-      Alert.alert(
-        'Google Health Connect',
-        'You can link MealMentor AI with Google Health Connect in your phone settings to auto-sync steps, workout duration, and active calories.'
-      );
-      await AsyncStorage.setItem('@mealmentor_health_connected', 'google_health_connect');
-      return { success: true, app: 'Google Health Connect' };
     }
+
+    // 3. Always enrich steps from device Pedometer if Health Connect returned 0 steps
+    if (metrics.steps === 0) {
+      const live = await getTodayLiveSteps();
+      if (live && live.count > 0) {
+        metrics.steps = live.count;
+        connected = true;
+      }
+    }
+
+    if (connected) {
+      await AsyncStorage.setItem('@mealmentor_health_connected', 'google_health_connect');
+      const parts = [];
+      if (metrics.steps > 0) parts.push(`${metrics.steps.toLocaleString()} steps`);
+      if (metrics.waterGlasses > 0) parts.push(`${metrics.waterGlasses} glasses water`);
+      if (metrics.sleepHours > 0) parts.push(`${metrics.sleepHours}h sleep`);
+      if (metrics.workoutMinutes > 0) parts.push(`${metrics.workoutMinutes}m workout`);
+      if (metrics.weightKg > 0) parts.push(`${metrics.weightKg} kg weight`);
+
+      const summary =
+        parts.length > 0
+          ? `Synced from Health Connect & device sensors: ${parts.join(', ')}.`
+          : 'Connected to Google Health Connect! New steps, water, sleep, and workouts will sync automatically.';
+
+      Alert.alert('Health Connect Synced', summary);
+      return {
+        success: true,
+        app: 'Google Health Connect',
+        metrics,
+        detectedApps,
+      };
+    }
+
+    // 4. Not connected yet or Health Connect needs install/permissions — offer direct open
+    return new Promise((resolve) => {
+      const appListText =
+        detectedApps.length > 0
+          ? `Detected on device: ${detectedApps.join(', ')}.`
+          : 'Install or open Google Health Connect (which links Google Fit, Samsung Health & Fitbit) to grant read permissions for steps, hydration, sleep, and workouts.';
+
+      Alert.alert(
+        'Connect Health App',
+        `${appListText}${hcReason === 'UPDATE_REQUIRED' ? '\n\nPlease install/update Google Health Connect from Play Store.' : ''}`,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve({ success: false }) },
+          {
+            text: 'Open Health Connect',
+            onPress: async () => {
+              try {
+                if (HealthConnectBridge?.openHealthApp) {
+                  await HealthConnectBridge.openHealthApp();
+                } else {
+                  await Linking.openURL(
+                    'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata'
+                  );
+                }
+                await AsyncStorage.setItem('@mealmentor_health_connected', 'google_health_connect');
+                resolve({ success: true, app: 'Google Health Connect', metrics, pendingOpen: true });
+              } catch (e) {
+                resolve({ success: false });
+              }
+            },
+          },
+        ]
+      );
+    });
   } else if (Platform.OS === 'ios') {
+    await requestHealthPermissions();
+    const live = await getTodayLiveSteps();
+    const metrics = {
+      steps: live?.count || 0,
+      waterGlasses: 0,
+      sleepHours: 0,
+      workoutMinutes: 0,
+      workoutCalories: 0,
+      weightKg: 0,
+    };
     try {
       await Linking.openURL('x-apple-health://');
-      await AsyncStorage.setItem('@mealmentor_health_connected', 'apple_health');
-      return { success: true, app: 'Apple Health' };
-    } catch (e) {
-      await AsyncStorage.setItem('@mealmentor_health_connected', 'apple_health');
-      return { success: true, app: 'Apple Health' };
-    }
+    } catch {}
+    await AsyncStorage.setItem('@mealmentor_health_connected', 'apple_health');
+    Alert.alert(
+      'Apple Health Linked',
+      metrics.steps > 0
+        ? `Synced ${metrics.steps.toLocaleString()} steps from Apple Motion & Health.`
+        : 'Apple Health & Motion sensors linked for step and activity sync.'
+    );
+    return { success: true, app: 'Apple Health', metrics };
   }
 
   return { success: false };

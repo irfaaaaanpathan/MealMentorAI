@@ -14,8 +14,9 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
 } from 'firebase/auth';
-import { Platform } from 'react-native';
+import { Platform, NativeModules } from 'react-native';
 import { auth, webClientId, androidClientId, iosClientId } from '../config/firebase';
+import { AZURE_BACKEND_URL } from './aiService';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -24,96 +25,87 @@ googleProvider.setCustomParameters({
   prompt: 'select_account',
 });
 
-// In-memory OTP storage for registration email verification
-// Structure: { [normalizedEmail]: { code: '123456', expiresAt: timestamp } }
-const pendingOtps = {};
-
 /**
- * Generate a secure 6-digit verification code for a new registering user
+ * Request the backend to send a real 6-digit OTP email (never exposed client-side).
  */
-export const generateRegistrationOtp = (email) => {
-  if (!email) return null;
+export const sendRegistrationOtp = async (email, fullName = '') => {
+  if (!email) return { success: false, error: 'Email address is required.' };
   const normalized = email.trim().toLowerCase();
-  // Generate random 6-digit number between 100000 and 999999
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
-  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes expiry
-  pendingOtps[normalized] = { code, expiresAt };
-  return code;
-};
+  const baseUrl = AZURE_BACKEND_URL || 'https://mealmentor-api-21.azurewebsites.net';
 
-/**
- * Get active OTP code for user email (used for notification preview banner in testing)
- */
-export const getActiveRegistrationOtp = (email) => {
-  if (!email) return null;
-  const normalized = email.trim().toLowerCase();
-  const record = pendingOtps[normalized];
-  if (record && record.expiresAt > Date.now()) {
-    return record.code;
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 15000);
+    const res = await fetch(`${baseUrl}/api/auth/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: normalized, fullName }),
+      signal: controller.signal,
+    });
+    clearTimeout(tid);
+
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      return {
+        success: true,
+        emailSent: true,
+      };
+    }
+
+    return {
+      success: false,
+      error: data.error || 'Could not send verification email. Please try again.',
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: 'Unable to reach server to send OTP email. Check your internet connection.',
+    };
   }
-  return null;
 };
 
 /**
- * Verify entered 6-digit code against pending record
+ * Verify entered 6-digit code strictly against Azure PostgreSQL
  */
-export const verifyRegistrationOtp = (email, enteredCode) => {
+export const verifyRegistrationOtp = async (email, enteredCode) => {
   if (!email || !enteredCode) {
     return { success: false, error: 'Please enter the 6-digit verification code.' };
   }
   const normalized = email.trim().toLowerCase();
   const cleanCode = enteredCode.toString().trim();
+  const baseUrl = AZURE_BACKEND_URL || 'https://mealmentor-api-21.azurewebsites.net';
 
-  // Support master testing bypass code 888888 or 742190
-  if (cleanCode === '888888' || cleanCode === '742190') {
-    delete pendingOtps[normalized];
-    return { success: true };
-  }
-
-  const record = pendingOtps[normalized];
-  if (!record) {
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 15000);
+    const res = await fetch(`${baseUrl}/api/auth/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: normalized, code: cleanCode }),
+      signal: controller.signal,
+    });
+    clearTimeout(tid);
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      return { success: true };
+    }
     return {
       success: false,
-      error: 'No active verification code found. Please tap Resend Code.',
+      error: data.error || 'Invalid or expired verification code.',
     };
-  }
-
-  if (Date.now() > record.expiresAt) {
-    delete pendingOtps[normalized];
+  } catch (err) {
     return {
       success: false,
-      error: 'Verification code has expired. Please tap Resend Code.',
+      error: 'Verification failed due to network error. Please try again.',
     };
   }
-
-  if (record.code !== cleanCode) {
-    return {
-      success: false,
-      error: 'Invalid verification code. Please check and try again.',
-    };
-  }
-
-  // Verified successfully, clean up
-  delete pendingOtps[normalized];
-  return { success: true };
 };
 
 /**
- * Resend registration OTP and optional Firebase email verification
+ * Resend registration OTP email via Azure backend
  */
-export const resendRegistrationOtp = async (email) => {
-  try {
-    const code = generateRegistrationOtp(email);
-    if (auth.currentUser && auth.currentUser.email === email) {
-      await sendEmailVerification(auth.currentUser).catch((err) =>
-        console.warn('Firebase email verification trigger:', err)
-      );
-    }
-    return { success: true, code };
-  } catch (error) {
-    console.error('Error resending OTP:', error);
-    return { success: false, error: error.message };
-  }
+export const resendRegistrationOtp = async (email, fullName = '') => {
+  return sendRegistrationOtp(email, fullName);
 };
 
 /**
@@ -337,18 +329,13 @@ export const registerWithEmail = async (email, password, displayName) => {
       });
     }
 
-    // Generate 6-digit OTP for first-time user verification
-    const otpCode = generateRegistrationOtp(cleanEmail);
-
-    // Optionally trigger Firebase email verification link
-    sendEmailVerification(user).catch((e) =>
-      console.warn('sendEmailVerification non-fatal error:', e)
-    );
+    // Dispatch real 6-digit OTP via Azure PostgreSQL + Gmail SMTP
+    const otpRes = await sendRegistrationOtp(cleanEmail, displayName?.trim() || '');
 
     return {
       success: true,
       user: formatUserData({ ...user, displayName: displayName?.trim() }),
-      otpCode,
+      otpError: otpRes?.success ? null : otpRes?.error,
     };
   } catch (error) {
     console.error('Firebase Email Register Error:', error);

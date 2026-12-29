@@ -12,7 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="MealMentor AI"
-        android:textColor="#80CBC4"
+        android:textColor="#005C55"
         android:textSize="11sp"
         android:textStyle="bold" />
 
@@ -22,6 +22,7 @@
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
         android:src="@android:drawable/ic_menu_camera"
+        android:tint="#005C55"
         android:contentDescription="Scan Food" />
 
     <LinearLayout
@@ -36,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Scan Food"
-            android:textColor="#004D40"
+            android:textColor="#FFFFFF"
             android:textStyle="bold"
             android:textSize="14sp" />
     </LinearLayout>
@@ -45,7 +46,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Instant AI Nutrition"
-        android:textColor="#B2DFDB"
+        android:textColor="#0284C7"
         android:textSize="10sp"
+        android:textStyle="bold"
         android:layout_marginTop="6dp" />
 </LinearLayout>

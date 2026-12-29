@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'reac
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 
 export default function WeightWidget({
   currentWeight = 71.5,
@@ -13,6 +14,7 @@ export default function WeightWidget({
 }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [inputWeight, setInputWeight] = useState(String(currentWeight));
+  const { keyboardHeight } = useKeyboardHeight();
 
   const delta = (currentWeight - targetWeight).toFixed(1);
   const isLossGoal = targetWeight <= currentWeight;
@@ -75,7 +77,7 @@ export default function WeightWidget({
 
       {/* Quick Log Weight Modal */}
       <Modal visible={modalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null]}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Record Current Weight</Text>
             <Text style={styles.modalSub}>Keep your clinical body composition updated</Text>

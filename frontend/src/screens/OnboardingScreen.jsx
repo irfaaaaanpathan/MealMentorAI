@@ -17,6 +17,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { uploadHealthReportFile } from '../services/aiService';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 
 const TOTAL_STEPS = 11;
 
@@ -142,23 +143,23 @@ const MEDICAL_CONDITIONS = [
 export default function OnboardingScreen({
   currentUser,
   onCompleteOnboarding,
-  onSkip,
 }) {
-  // Current Step: 2 through 10
-  // (Step 1 was register/login prior to this screen)
+  // Current Step: 2 through 11
   const [currentStep, setCurrentStep] = useState(2);
+  const { keyboardHeight } = useKeyboardHeight();
 
-  // Form State
-  const [selectedGoal, setSelectedGoal] = useState('diabetes');
-  const [activityLevel, setActivityLevel] = useState('light');
-  const [selectedCuisine, setSelectedCuisine] = useState('north');
-  const [selectedDiet, setSelectedDiet] = useState('pure_veg');
-  const [age, setAge] = useState('28');
-  const [heightCm, setHeightCm] = useState('165');
+  // Form State — all onboarding inputs are compulsory (except Step 11 lab report PDF)
+  const [selectedGoal, setSelectedGoal] = useState(null);
+  const [activityLevel, setActivityLevel] = useState(null);
+  const [selectedCuisine, setSelectedCuisine] = useState(null);
+  const [selectedDiet, setSelectedDiet] = useState(null);
+  const [age, setAge] = useState('');
+  const [heightCm, setHeightCm] = useState('');
   const [heightUnit, setHeightUnit] = useState('cm'); // 'cm' | 'ft'
-  const [gender, setGender] = useState('female');
-  const [weightKg, setWeightKg] = useState('65');
-  const [selectedConditions, setSelectedConditions] = useState(['diabetes']);
+  const [gender, setGender] = useState(null);
+  const [weightKg, setWeightKg] = useState('');
+  const [selectedConditions, setSelectedConditions] = useState([]);
+  const [validationError, setValidationError] = useState('');
 
   // Step 10: AI Computation Loading States
   const [calcProgress, setCalcProgress] = useState(0);
@@ -354,7 +355,60 @@ export default function OnboardingScreen({
     setSelectedConditions(updated);
   };
 
+  const getStepValidationError = (step) => {
+    switch (step) {
+      case 2:
+        return selectedGoal ? '' : 'Please select your primary health goal to continue.';
+      case 3:
+        return activityLevel ? '' : 'Please select your physical activity level to continue.';
+      case 4:
+        if (!selectedDiet) return 'Please select your dietary preference.';
+        if (!selectedCuisine) return 'Please select your regional cuisine.';
+        return '';
+      case 5: {
+        const a = parseInt(age, 10);
+        if (!age || Number.isNaN(a) || a < 12 || a > 100) {
+          return 'Please enter a valid age between 12 and 100 years.';
+        }
+        return '';
+      }
+      case 6: {
+        const h = parseFloat(heightCm);
+        if (!heightCm || Number.isNaN(h) || h < 100 || h > 230) {
+          return 'Please enter a valid height between 100 and 230 cm.';
+        }
+        return '';
+      }
+      case 7:
+        return gender ? '' : 'Please select your biological sex to calibrate metabolic targets.';
+      case 8: {
+        const w = parseFloat(weightKg);
+        if (!weightKg || Number.isNaN(w) || w < 30 || w > 250) {
+          return 'Please enter a valid weight between 30 and 250 kg.';
+        }
+        return '';
+      }
+      case 9:
+        return selectedConditions.length > 0
+          ? ''
+          : 'Please select any applicable medical conditions or "None of the above".';
+      case 10:
+        return showFinalBlueprint
+          ? ''
+          : 'Please wait a moment while we finish generating your nutrition blueprint.';
+      default:
+        return '';
+    }
+  };
+
   const handleNext = () => {
+    const err = getStepValidationError(currentStep);
+    if (err) {
+      setValidationError(err);
+      Alert.alert('Required Information', err);
+      return;
+    }
+    setValidationError('');
     if (currentStep < TOTAL_STEPS) {
       setCurrentStep(currentStep + 1);
     } else {
@@ -363,6 +417,7 @@ export default function OnboardingScreen({
   };
 
   const handleBack = () => {
+    setValidationError('');
     if (currentStep > 2) {
       setCurrentStep(currentStep - 1);
     }
@@ -1329,9 +1384,7 @@ export default function OnboardingScreen({
             </Text>
           </View>
 
-          <TouchableOpacity onPress={onSkip} activeOpacity={0.7}>
-            <Text style={styles.skipBtnText}>Skip</Text>
-          </TouchableOpacity>
+          <View style={{ width: 36 }} />
         </View>
 
         {/* Single continuous progress bar that grows smoothly step by step */}
@@ -1352,10 +1405,18 @@ export default function OnboardingScreen({
 
       {/* Main Step Body */}
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          keyboardHeight > 0 ? { paddingBottom: keyboardHeight + 40 } : null,
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {validationError ? (
+          <View style={{ backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 12, padding: 10, marginBottom: 12 }}>
+            <Text style={{ color: '#B91C1C', fontSize: 12, fontWeight: '700' }}>{validationError}</Text>
+          </View>
+        ) : null}
         {renderStepContent()}
       </ScrollView>
 

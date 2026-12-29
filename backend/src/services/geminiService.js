@@ -70,11 +70,6 @@ Return response as valid JSON ONLY without any markdown code fences or conversat
  */
 export async function chatWithDietitian(userContext, message, conversationHistory = [], recentMeals = []) {
   try {
-    const model = genAI.getGenerativeModel({
-      model: 'gemini-2.5-flash',
-      systemInstruction: DIETITIAN_SYSTEM_PROMPT,
-    });
-
     // Build context from user profile
     const profileContext = userContext
       ? `\n\nUser Profile Context:
@@ -135,22 +130,43 @@ CRITICAL MEMORY DIRECTIVE: You remember all these exact meals the user ate. When
       parts: [{ text: msg.text }],
     }));
 
-    const chat = model.startChat({
-      history: [
-        {
-          role: 'user',
-          parts: [{ text: `Initialize with this user health profile and food log context:${profileContext}${foodLogContext}\n\nPlease acknowledge you understand this profile and remember what the user has eaten.` }],
-        },
-        {
-          role: 'model',
-          parts: [{ text: `I understand. I have loaded your complete clinical profile and have active memory of all your logged meals and cumulative nutritional intake for today. I am ready to guide you based on what you have already eaten. How can I help you?` }],
-        },
-        ...history,
-      ],
-    });
+    const chatModels = ['gemini-2.5-flash', 'gemini-flash-latest'];
+    let response = null;
+    let lastError = null;
 
-    const result = await chat.sendMessage(message);
-    const response = result.response.text();
+    for (const modelName of chatModels) {
+      try {
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          systemInstruction: DIETITIAN_SYSTEM_PROMPT,
+        });
+
+        const chat = model.startChat({
+          history: [
+            {
+              role: 'user',
+              parts: [{ text: `Initialize with this user health profile and food log context:${profileContext}${foodLogContext}\n\nPlease acknowledge you understand this profile and remember what the user has eaten.` }],
+            },
+            {
+              role: 'model',
+              parts: [{ text: `I understand. I have loaded your complete clinical profile and have active memory of all your logged meals and cumulative nutritional intake for today. I am ready to guide you based on what you have already eaten. How can I help you?` }],
+            },
+            ...history,
+          ],
+        });
+
+        const result = await chat.sendMessage(message);
+        response = result.response.text();
+        if (response) break;
+      } catch (err) {
+        lastError = err;
+        console.warn(`Chat model ${modelName} failed, trying fallback:`, err.message);
+      }
+    }
+
+    if (!response) {
+      throw lastError || new Error('Chat generation failed across all models');
+    }
 
     return {
       success: true,

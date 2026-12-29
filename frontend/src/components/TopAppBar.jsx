@@ -7,6 +7,7 @@ import { typography } from '../theme/typography';
 export default function TopAppBar({
   title = 'MealMentor AI',
   currentUser = null,
+  unreadCount = 0,
   onNotificationPress,
   onProfilePress,
 }) {
@@ -44,7 +45,13 @@ export default function TopAppBar({
           activeOpacity={0.7}
         >
           <MaterialIcons name="notifications-none" size={24} color={colors.primary} />
-          <View style={styles.unreadDot} />
+          {unreadCount > 0 && (
+            <View style={styles.unreadBadge}>
+              <Text style={styles.unreadBadgeText}>
+                {unreadCount > 9 ? '9+' : String(unreadCount)}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -122,13 +129,24 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceContainerLow,
     position: 'relative',
   },
-  unreadDot: {
+  unreadBadge: {
     position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: colors.chartCarbs,
+    top: 4,
+    right: 4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  unreadBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    lineHeight: 11,
   },
 });

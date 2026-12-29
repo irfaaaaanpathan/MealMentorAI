@@ -16,9 +16,13 @@ const PROACTIVE_ITEMS = [
     id: 'p1',
     category: 'PROTEIN GAP FILLER',
     title: 'Spiced Paneer Tikka (Grilled)',
+    mealType: 'Dinner',
     description: 'Bridges your remaining 20g protein target before dinner without excessive carbs.',
     calories: 220,
-    protein: '22g Protein',
+    protein: 22,
+    carbs: 8,
+    fat: 11,
+    fiber: 2,
     tag: 'Recommended for Dinner',
     image: 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?q=80&w=400&auto=format&fit=crop',
   },
@@ -26,9 +30,13 @@ const PROACTIVE_ITEMS = [
     id: 'p2',
     category: 'CHOLESTEROL OPTIMIZATION',
     title: 'Chia Seed & Almond Pudding',
+    mealType: 'Snack',
     description: 'High in soluble fiber to directly support your LDL cholesterol goal.',
     calories: 180,
-    protein: '6g Protein',
+    protein: 6,
+    carbs: 16,
+    fat: 10,
+    fiber: 7,
     tag: 'Lab Marker Support',
     image: 'https://images.unsplash.com/photo-1511690656952-34342bb7c2f2?q=80&w=400&auto=format&fit=crop',
   },
@@ -36,9 +44,13 @@ const PROACTIVE_ITEMS = [
     id: 'p3',
     category: 'VITAMIN D ACCELERATOR',
     title: 'Fortified Masala Oats with Seeds',
+    mealType: 'Snack',
     description: 'Enriched with Vitamin D3 and pumpkin seeds for micro-mineral balance.',
     calories: 240,
-    protein: '11g Protein',
+    protein: 11,
+    carbs: 34,
+    fat: 7,
+    fiber: 6,
     tag: 'Quick Snack',
     image: 'https://images.unsplash.com/photo-1584776296944-ab6fb57b0bdd?q=80&w=400&auto=format&fit=crop',
   },
@@ -83,7 +95,7 @@ export default function SuggestionsScreen({ onSelectMeal }) {
                 <View style={styles.foodMeta}>
                   <Text style={styles.foodCalories}>{item.calories} kcal</Text>
                   <View style={styles.dot} />
-                  <Text style={styles.foodProtein}>{item.protein}</Text>
+                  <Text style={styles.foodProtein}>{item.protein}g Protein</Text>
                 </View>
               </View>
             </View>

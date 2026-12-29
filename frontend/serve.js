@@ -1,6 +1,7 @@
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -9,10 +10,44 @@ const distDir = fs.existsSync(path.join(__dirname, 'dist'))
   ? path.join(__dirname, 'dist')
   : path.join(__dirname, 'dist-web');
 const rootDir = path.join(__dirname, '..');
-const apkPath = path.join(rootDir, 'mealmentor-ai.apk');
+const localReleaseApkPath = path.join(
+  __dirname,
+  'android',
+  'app',
+  'build',
+  'outputs',
+  'apk',
+  'release',
+  'app-release.apk'
+);
+const fallbackRootApkPath = path.join(rootDir, 'mealmentor-ai.apk');
+
+function getApkPath() {
+  return fs.existsSync(localReleaseApkPath) ? localReleaseApkPath : fallbackRootApkPath;
+}
 const PORT = 3000;
-const CLOUD_APK_URL = 'https://expo.dev/artifacts/eas/uADZmmDSUU0UR5JRTQxgDAdMUPju6PfGZU9ijMZBHmo.apk';
-const EAS_BUILD_URL = 'https://expo.dev/accounts/irfanpathan21/projects/mealmentor-ai/builds/87290871-944e-4441-ae87-d6a15e9ff803';
+
+function getApkSizeMb() {
+  try {
+    const stats = fs.statSync(getApkPath());
+    return (stats.size / (1024 * 1024)).toFixed(1);
+  } catch {
+    return '0.0';
+  }
+}
+
+function getLanIps() {
+  const nets = os.networkInterfaces();
+  const ips = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        ips.push(net.address);
+      }
+    }
+  }
+  return ips;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html',
@@ -30,13 +65,14 @@ const MIME_TYPES = {
 function renderDownloadHtml(host) {
   const localApkUrl = `http://${host}/download-apk`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(localApkUrl)}&bgcolor=FFFFFF&color=005C55`;
-  
+  const apkSizeMb = getApkSizeMb();
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Download MealMentor AI - Official Native Android APK (v1.1.0)</title>
+  <title>Download MealMentor AI - Official Native Android APK (v1.1.4)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     body { background: #0E1D13; color: #F0FDF4; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
@@ -61,16 +97,12 @@ function renderDownloadHtml(host) {
 </head>
 <body>
   <div class="card">
-    <div class="badge">🔥 Official React Native Release • v1.1.0</div>
+    <div class="badge">🔥 Latest Local Native Release • v1.1.4</div>
     <h1>MealMentor AI</h1>
     <p class="sub">Full Native Android App (React Native + Hermes)</p>
     
     <a href="/download-apk" class="btn-primary" download>
-      <span>⬇️ Download Native Android APK (98 MB)</span>
-    </a>
-
-    <a href="${CLOUD_APK_URL}" class="btn-secondary" target="_blank" rel="noopener">
-      <span>☁️ Cloud Direct Mirror (Expo CDN)</span>
+      <span>⬇️ Download Latest Android APK (${apkSizeMb} MB)</span>
     </a>
 
     <div class="qr-box">
@@ -93,7 +125,7 @@ function renderDownloadHtml(host) {
     </div>
 
     <div class="info-footer">
-      Official Native EAS Build • 98.2 MB • Compatible with Android 8.0 through Android 15+.
+      Latest Local Release Build • ${apkSizeMb} MB • Compatible with Android 8.0 through Android 15+.
     </div>
 
     <a href="/" class="web-link">← Open Web App Preview</a>
@@ -119,7 +151,8 @@ const server = http.createServer((req, res) => {
 
   // 2. Direct APK Download Binary Streams
   if (reqPath === '/download-apk' || reqPath === '/mealmentor-ai.apk' || reqPath === '/app.apk') {
-    fs.stat(apkPath, (err, stats) => {
+    const currentApkPath = getApkPath();
+    fs.stat(currentApkPath, (err, stats) => {
       if (err || !stats.isFile()) {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         res.end('APK not found on server.');
@@ -128,7 +161,7 @@ const server = http.createServer((req, res) => {
 
       res.writeHead(200, {
         'Content-Type': 'application/vnd.android.package-archive',
-        'Content-Disposition': 'attachment; filename="mealmentor-ai-v1.1.0-latest.apk"',
+        'Content-Disposition': 'attachment; filename="mealmentor-ai-v1.1.4-latest.apk"',
         'Content-Length': stats.size,
         'Accept-Ranges': 'bytes',
         'Access-Control-Allow-Origin': '*',
@@ -142,7 +175,7 @@ const server = http.createServer((req, res) => {
         return;
       }
 
-      const readStream = fs.createReadStream(apkPath);
+      const readStream = fs.createReadStream(currentApkPath);
       readStream.pipe(res);
     });
     return;
@@ -221,5 +254,8 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`MealMentor AI running at http://localhost:${PORT}`);
   console.log(`Download Hub: http://localhost:${PORT}/download`);
   console.log(`Direct APK: http://localhost:${PORT}/download-apk`);
+  for (const ip of getLanIps()) {
+    console.log(`LAN QR / Phone Download: http://${ip}:${PORT}/download`);
+  }
 });
 

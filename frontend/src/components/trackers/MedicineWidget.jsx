@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'reac
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 
 export default function MedicineWidget({
   medicines = [
@@ -16,6 +17,7 @@ export default function MedicineWidget({
   const [modalVisible, setModalVisible] = useState(false);
   const [medName, setMedName] = useState('');
   const [medTime, setMedTime] = useState('08:00 AM');
+  const { keyboardHeight } = useKeyboardHeight();
 
   const takenCount = medicines.filter((m) => m.taken).length;
   const totalCount = medicines.length;
@@ -89,7 +91,7 @@ export default function MedicineWidget({
 
       {/* Add Medication Modal */}
       <Modal visible={modalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null]}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Add Supplement / Medicine</Text>
             <Text style={styles.modalSub}>Set your daily dose reminder</Text>

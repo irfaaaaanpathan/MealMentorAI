@@ -67,12 +67,6 @@ const withAndroidWidgets = (config) => {
     );
 
     addReceiver(
-      'com.mealmentor.ai.QuickTrackersWidgetProvider',
-      'MealMentor AI - Quick Trackers',
-      '@xml/widget_quick_trackers_info'
-    );
-
-    addReceiver(
       'com.mealmentor.ai.ScanFoodWidgetProvider',
       'MealMentor AI - Scan Food',
       '@xml/widget_scan_food_info'
@@ -88,10 +82,6 @@ const withAndroidWidgets = (config) => {
         {
           $: { name: 'widget_master_desc' },
           _: 'MealMentor AI - Daily Master Overview Bento Dashboard',
-        },
-        {
-          $: { name: 'widget_trackers_desc' },
-          _: 'MealMentor AI - Quick Steps, Hydration and Calorie Tracker',
         },
         {
           $: { name: 'widget_scan_food_desc' },
@@ -148,10 +138,11 @@ const withAndroidWidgets = (config) => {
         // Copy Kotlin files
         const kotlinFiles = [
           'MasterOverviewWidgetProvider.kt',
-          'QuickTrackersWidgetProvider.kt',
           'ScanFoodWidgetProvider.kt',
           'WidgetBridgeModule.kt',
           'WidgetBridgePackage.kt',
+          'HealthConnectModule.kt',
+          'NotificationBridgeModule.kt',
         ];
         kotlinFiles.forEach((file) => {
           const src = path.join(assetsRoot, file);
@@ -164,7 +155,6 @@ const withAndroidWidgets = (config) => {
         // Copy XML descriptors
         const xmls = [
           'widget_master_overview_info.xml',
-          'widget_quick_trackers_info.xml',
           'widget_scan_food_info.xml',
         ];
         xmls.forEach((file) => {
@@ -178,7 +168,6 @@ const withAndroidWidgets = (config) => {
         // Copy Layouts
         const layouts = [
           'widget_master_overview.xml',
-          'widget_quick_trackers.xml',
           'widget_scan_food.xml',
         ];
         layouts.forEach((file) => {

@@ -14,7 +14,12 @@ import mealRoutes from './routes/mealRoutes.js';
 import waterRoutes from './routes/waterRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
+import trackerRoutes from './routes/trackerRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import { serveAdminDashboard } from './controllers/adminController.js';
 import * as MealModel from './models/mealModel.js';
+import { ensureSchema } from './database/ensureSchema.js';
 
 // Optional auth for AI routes (attach user if token present)
 import { optionalAuth } from './middleware/auth.js';
@@ -52,7 +57,7 @@ const aiLimiter = rateLimit({
 // General rate limiter for auth routes (prevent brute force)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20,
+  max: 80,
   message: { error: 'Too many authentication attempts. Please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -77,6 +82,8 @@ app.get('/api/health', (req, res) => {
       water: true,
       reports: true,
       analytics: true,
+      notifications: true,
+      adminDashboard: true,
       aiChat: true,
       foodVision: true,
       labAnalysis: true,
@@ -93,6 +100,10 @@ app.use('/api/meals', mealRoutes);
 app.use('/api/water', waterRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/trackers', trackerRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/admin', adminRoutes);
+app.get('/admin', serveAdminDashboard);
 
 // --- AI Routes (kept for backward compatibility with existing frontend) ---
 
@@ -249,6 +260,7 @@ app.use((err, req, res, next) => {
 });
 
 // --- Start server ---
+ensureSchema().catch(() => {});
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`\n  MealMentor AI Backend v2.0`);
   console.log(`  ─────────────────────────────────────`);
@@ -277,6 +289,8 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`    GET  /api/analytics/daily`);
   console.log(`    GET  /api/analytics/trends`);
   console.log(`    GET  /api/analytics/score`);
+  console.log(`    GET  /api/notifications`);
+  console.log(`    GET  /admin`);
   console.log(`    POST /api/ai/chat`);
   console.log(`    POST /api/ai/analyze-food`);
   console.log(`    POST /api/ai/analyze-lab`);

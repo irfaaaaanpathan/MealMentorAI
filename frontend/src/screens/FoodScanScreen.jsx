@@ -22,6 +22,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { analyzeFoodPhoto } from '../services/aiService';
+import { getLocalDateString } from '../utils/dateUtils';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 
 const { width, height } = Dimensions.get('window');
 
@@ -102,6 +104,7 @@ const ANALYSIS_STAGES = [
 export default function FoodScanScreen({ onClose, onFoodLogged, userProfile }) {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
+  const { keyboardHeight } = useKeyboardHeight();
 
   const [isScanning, setIsScanning] = useState(true);
   const [capturedPhoto, setCapturedPhoto] = useState(null);
@@ -131,12 +134,13 @@ export default function FoodScanScreen({ onClose, onFoodLogged, userProfile }) {
     })();
   }, []);
 
-  // Request camera permissions immediately on mount for seamless direct viewfinder
+  // Request camera permission once on mount for native viewfinder (avoid re-trigger loop on denial)
   useEffect(() => {
-    if (Platform.OS !== 'web' && (!permission || !permission.granted)) {
-      requestPermission();
+    if (Platform.OS !== 'web' && !permission?.granted) {
+      requestPermission().catch(() => {});
     }
-  }, [permission]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleDismissGuide = async () => {
     setShowGuideModal(false);
@@ -521,7 +525,7 @@ export default function FoodScanScreen({ onClose, onFoodLogged, userProfile }) {
         }
 
         // Edible food detected successfully!
-        setCustomTitle(result.data.dishName || 'Detected Meal');
+        setCustomTitle(result.data.dishName || result.data.foodName || 'Detected Meal');
         setBaseMacros({
           calories: Number(result.data.calories) || 0,
           protein: Number(result.data.protein) || 0,
@@ -529,8 +533,8 @@ export default function FoodScanScreen({ onClose, onFoodLogged, userProfile }) {
           fat: Number(result.data.fat) || 0,
           fiber: Number(result.data.fiber) || 0,
         });
-        setServingSizeNote(result.data.servingSize || '1 standard serving');
-        setAiNotes(result.data.notes || 'Balanced meal analyzed with Clinical AI');
+        setServingSizeNote(result.data.servingSize || result.data.portionSize || '1 standard serving');
+        setAiNotes(result.data.notes || result.data.clinicalAdvice || 'Balanced meal analyzed with Clinical AI');
         setAiConfidence(result.data.confidence || 'high');
         if (result.data.imageUrl) {
           setAzureBlobUrl(result.data.imageUrl);
@@ -632,13 +636,18 @@ export default function FoodScanScreen({ onClose, onFoodLogged, userProfile }) {
     const finalProtein = Math.round(baseMacros.protein * portionMultiplier);
     const finalCarbs = Math.round(baseMacros.carbs * portionMultiplier);
     const finalFat = Math.round(baseMacros.fat * portionMultiplier);
+    const finalFiber = Math.round((baseMacros.fiber || 0) * portionMultiplier);
 
     const logDate = selectedLogDate || new Date();
     const timeString = logDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const dateString = logDate.toISOString().split('T')[0];
+    const dateString = getLocalDateString(logDate);
+
+    const safeImageUri =
+      azureBlobUrl ||
+      (typeof capturedPhoto === 'string' && !capturedPhoto.startsWith('data:') ? capturedPhoto : null);
 
     const mealPayload = {
-      id: 'meal_' + Date.now().toString(36),
+      id: 'meal_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       title: customTitle.trim() || 'Indian Meal',
       mealType: selectedMealType,
       time: timeString,
@@ -647,23 +656,25 @@ export default function FoodScanScreen({ onClose, onFoodLogged, userProfile }) {
       protein: finalProtein,
       carbs: finalCarbs,
       fat: finalFat,
-      imageUri: azureBlobUrl || capturedPhoto,
+      fiber: finalFiber,
+      imageUri: safeImageUri,
     };
 
-    if (onFoodLogged) {
-      onFoodLogged(mealPayload);
-    }
-
-    // Dismiss review sheet immediately and reset scanner
+    // Dismiss review sheet and reset scanner state cleanly before navigating
     setShowVerification(false);
     setCapturedPhoto(null);
-    setAnalysisResult(null);
     setAzureBlobUrl(null);
     setPortionMultiplier(1.0);
     setCustomTitle('');
+    setBaseMacros({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+    setSelectedLogDate(null);
     setIsAnalyzing(false);
+    setIsScanning(true);
     setDatePrompt(null);
-    if (onClose) {
+
+    if (onFoodLogged) {
+      onFoodLogged(mealPayload);
+    } else if (onClose) {
       onClose();
     }
   };
@@ -941,8 +952,23 @@ export default function FoodScanScreen({ onClose, onFoodLogged, userProfile }) {
 
       {/* Full AI Clinical Detection & Verification Card (Shown after scanning or manual tap) */}
       {showVerification && (
-        <View style={styles.verificationSheet}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
+        <View
+          style={[
+            styles.verificationSheet,
+            keyboardHeight > 0
+              ? {
+                  bottom: Platform.OS === 'android' ? keyboardHeight : 0,
+                  paddingBottom: Platform.OS === 'ios' ? keyboardHeight : 16,
+                  maxHeight: Math.max(280, height - keyboardHeight - 60),
+                }
+              : null,
+          ]}
+        >
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.sheetScroll}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.sheetHeader}>
               <View style={{ flex: 1 }}>
                 <View style={styles.aiBadgeRow}>

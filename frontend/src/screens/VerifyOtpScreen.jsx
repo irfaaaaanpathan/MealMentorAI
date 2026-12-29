@@ -17,11 +17,12 @@ import { typography } from '../theme/typography';
 import {
   verifyRegistrationOtp,
   resendRegistrationOtp,
-  getActiveRegistrationOtp,
 } from '../services/authService';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 
 export default function VerifyOtpScreen({
   email = 'user@example.com',
+  initialOtpError = null,
   onVerifySuccess,
   onBackToRegister,
 }) {
@@ -29,18 +30,22 @@ export default function VerifyOtpScreen({
   const [timerSeconds, setTimerSeconds] = useState(60);
   const [canResend, setCanResend] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [activeCodeBanner, setActiveCodeBanner] = useState(null);
+  const [errorMessage, setErrorMessage] = useState(initialOtpError || '');
+  const [statusMessage, setStatusMessage] = useState(
+    initialOtpError ? '' : `We sent a 6-digit verification code to ${email}. Check your Inbox or Spam folder.`
+  );
 
   const inputRefs = useRef([]);
+  const { keyboardHeight } = useKeyboardHeight();
 
-  // Fetch initial OTP for preview toast
   useEffect(() => {
-    const code = getActiveRegistrationOtp(email);
-    if (code) {
-      setActiveCodeBanner(code);
+    if (initialOtpError) {
+      setErrorMessage(initialOtpError);
+      setStatusMessage('');
+      setCanResend(true);
+      setTimerSeconds(0);
     }
-  }, [email]);
+  }, [initialOtpError]);
 
   // 60-second countdown timer
   useEffect(() => {
@@ -90,13 +95,6 @@ export default function VerifyOtpScreen({
     }
   };
 
-  const handleQuickFill = () => {
-    const code = activeCodeBanner || '888888';
-    const split = code.split('');
-    setDigits(split);
-    inputRefs.current[5]?.focus();
-  };
-
   const handleVerify = async () => {
     const fullCode = digits.join('');
     if (fullCode.length < 6) {
@@ -108,7 +106,7 @@ export default function VerifyOtpScreen({
     setErrorMessage('');
 
     try {
-      const result = verifyRegistrationOtp(email, fullCode);
+      const result = await verifyRegistrationOtp(email, fullCode);
       if (result.success) {
         setIsLoading(false);
         if (onVerifySuccess) {
@@ -124,8 +122,8 @@ export default function VerifyOtpScreen({
     }
   };
 
-  const handleResend = async () => {
-    if (!canResend) return;
+  const handleResend = async (force = false) => {
+    if (!canResend && !force) return;
     setIsLoading(true);
     setErrorMessage('');
     const res = await resendRegistrationOtp(email);
@@ -135,17 +133,16 @@ export default function VerifyOtpScreen({
       setTimerSeconds(60);
       setCanResend(false);
       setDigits(['', '', '', '', '', '']);
+      setStatusMessage(`A fresh 6-digit code was sent to ${email}. Check your Inbox or Spam folder.`);
       inputRefs.current[0]?.focus();
-      if (res.code) {
-        setActiveCodeBanner(res.code);
-      }
       Alert.alert(
-        'Code Sent! 📬',
-        `A new 6-digit verification code has been dispatched to ${email}.`,
+        'Verification Email Sent',
+        `A fresh 6-digit verification code has been emailed to ${email}. Please check your Inbox or Spam folder.`,
         [{ text: 'OK' }]
       );
     } else {
-      setErrorMessage(res.error || 'Failed to resend code. Please try again.');
+      setStatusMessage('');
+      setErrorMessage(res.error || 'Failed to resend verification email. Check server SMTP settings.');
     }
   };
 
@@ -157,7 +154,10 @@ export default function VerifyOtpScreen({
 
   return (
     <ScrollView
-      contentContainerStyle={styles.scrollContainer}
+      contentContainerStyle={[
+        styles.scrollContainer,
+        keyboardHeight > 0 ? { paddingBottom: keyboardHeight + 40 } : null,
+      ]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
@@ -227,19 +227,13 @@ export default function VerifyOtpScreen({
         </View>
       </View>
 
-      {/* Development Quick-Fill Toast */}
-      {activeCodeBanner && (
-        <TouchableOpacity
-          style={styles.devCodeBanner}
-          onPress={handleQuickFill}
-          activeOpacity={0.85}
-        >
-          <MaterialIcons name="auto-awesome" size={16} color={colors.primary} />
-          <Text style={styles.devCodeText}>
-            Verification Code: <Text style={styles.devCodeHighlight}>{activeCodeBanner}</Text> (Tap to auto-fill)
-          </Text>
-        </TouchableOpacity>
-      )}
+      {/* Email Delivery Info Banner */}
+      {statusMessage ? (
+        <View style={styles.devCodeBanner}>
+          <MaterialIcons name="mark-email-read" size={16} color={colors.primary} />
+          <Text style={styles.devCodeText}>{statusMessage}</Text>
+        </View>
+      ) : null}
 
       {/* Error Message Banner */}
       {errorMessage ? (
@@ -296,7 +290,7 @@ export default function VerifyOtpScreen({
 
           <TouchableOpacity
             style={[styles.resendBtn, !canResend && styles.resendBtnDisabled]}
-            onPress={handleResend}
+            onPress={() => handleResend(false)}
             disabled={!canResend}
             activeOpacity={0.7}
           >
@@ -315,17 +309,12 @@ export default function VerifyOtpScreen({
 
         {/* Alternate Delivery */}
         <View style={styles.altDeliveryRow}>
-          <Text style={styles.altDeliveryLabel}>Didn't receive code?</Text>
+          <Text style={styles.altDeliveryLabel}>Didn't receive email?</Text>
           <TouchableOpacity
-            onPress={() =>
-              Alert.alert(
-                'Direct Verification',
-                `We've resent a direct verification link to ${email}. You can also use code: ${activeCodeBanner || '888888'} to continue.`
-              )
-            }
+            onPress={() => handleResend(true)}
             activeOpacity={0.7}
           >
-            <Text style={styles.altDeliveryAction}>Verify via Alternate Link</Text>
+            <Text style={styles.altDeliveryAction}>Resend OTP Email</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -336,7 +325,7 @@ export default function VerifyOtpScreen({
           <MaterialIcons name="enhanced-encryption" size={20} color={colors.primary} />
         </View>
         <View style={styles.securityContent}>
-          <Text style={styles.securityTitle}>ABDM & HIPAA Patient Vault Protection</Text>
+          <Text style={styles.securityTitle}>Clinical & HIPAA Patient Vault Protection</Text>
           <Text style={styles.securityDesc}>
             Multi-factor verification ensures your blood biomarkers, HbA1c panels, and Indian dietary notes remain strictly confidential.
           </Text>

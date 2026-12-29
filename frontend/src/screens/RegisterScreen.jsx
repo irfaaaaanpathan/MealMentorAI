@@ -15,9 +15,18 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import GoogleSignInButton from '../components/GoogleSignInButton';
-import { registerWithEmail, signInWithGoogle } from '../services/authService';
+import {
+  registerWithEmail,
+  signInWithGoogle,
+  sendRegistrationOtp,
+} from '../services/authService';
 
-export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin }) {
+export default function RegisterScreen({
+  onRegisterSuccess,
+  onNavigateToLogin,
+  onSignupStart,
+  onSignupCancel,
+}) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,14 +39,18 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin })
   const handleGoogleSignUp = async () => {
     setErrorMessage('');
     setIsGoogleLoading(true);
+    if (onSignupStart) onSignupStart();
     try {
       const result = await signInWithGoogle();
       if (result.success) {
-        onRegisterSuccess(result.user);
-      } else if (result.error) {
-        setErrorMessage(result.error);
+        const otpRes = await sendRegistrationOtp(result.user?.email, result.user?.name);
+        onRegisterSuccess(result.user, otpRes?.success ? null : otpRes?.error);
+      } else {
+        if (onSignupCancel) onSignupCancel();
+        if (result.error) setErrorMessage(result.error);
       }
     } catch (err) {
+      if (onSignupCancel) onSignupCancel();
       setErrorMessage(err.message || 'Google Sign-Up failed.');
     } finally {
       setIsGoogleLoading(false);
@@ -64,15 +77,18 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin })
 
     setErrorMessage('');
     setIsLoading(true);
+    if (onSignupStart) onSignupStart();
 
     try {
       const result = await registerWithEmail(email, password, name);
       if (result.success) {
-        onRegisterSuccess(result.user, result.otpCode);
+        onRegisterSuccess(result.user, result.otpError || null);
       } else {
+        if (onSignupCancel) onSignupCancel();
         setErrorMessage(result.error);
       }
     } catch (err) {
+      if (onSignupCancel) onSignupCancel();
       setErrorMessage('Registration failed. Please try again.');
     } finally {
       setIsLoading(false);

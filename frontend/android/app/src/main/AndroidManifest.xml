@@ -1,6 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
   <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.health.READ_STEPS"/>
+  <uses-permission android:name="android.permission.health.READ_HYDRATION"/>
+  <uses-permission android:name="android.permission.health.READ_SLEEP"/>
+  <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
+  <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
+  <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -8,6 +17,12 @@
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion"/>
   <queries>
+    <package android:name="com.google.android.apps.healthdata"/>
+    <package android:name="com.google.android.apps.fitness"/>
+    <package android:name="com.sec.android.app.shealth"/>
+    <intent>
+      <action android:name="android.health.connect.action.HEALTH_HOME_SETTINGS"/>
+    </intent>
     <intent>
       <action android:name="android.intent.action.VIEW"/>
       <category android:name="android.intent.category.BROWSABLE"/>
@@ -36,6 +51,13 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="com.googleusercontent.apps.685709120748-atb7s47o9d5cs11o1t0qvhb0dbfif2t1"/>
       </intent-filter>
+      <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+      </intent-filter>
     </activity>
 
     <!-- Android Home Screen Widget 1: Master Overview Bento Dashboard -->
@@ -51,20 +73,7 @@
           android:resource="@xml/widget_master_overview_info" />
     </receiver>
 
-    <!-- Android Home Screen Widget 2: Quick Trackers -->
-    <receiver
-        android:name="com.mealmentor.ai.QuickTrackersWidgetProvider"
-        android:exported="true"
-        android:label="MealMentor AI - Quick Trackers">
-      <intent-filter>
-        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-      </intent-filter>
-      <meta-data
-          android:name="android.appwidget.provider"
-          android:resource="@xml/widget_quick_trackers_info" />
-    </receiver>
-
-    <!-- Android Home Screen Widget 3: Scan Food Quick Action -->
+    <!-- Android Home Screen Widget 2: Scan Food Quick Action -->
     <receiver
         android:name="com.mealmentor.ai.ScanFoodWidgetProvider"
         android:exported="true"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,35 +6,58 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import MealCard from '../components/MealCard';
+import MealEditModal from '../components/MealEditModal';
+import { getLocalDateString, getRecentDays, normalizeMealDate } from '../utils/dateUtils';
 
-const DAYS = [
-  { day: 'MON', date: '14' },
-  { day: 'TUE', date: '15' },
-  { day: 'WED', date: '16' },
-  { day: 'THU', date: '17' },
-  { day: 'TODAY', date: '18', active: true },
-];
+export default function MealHistoryScreen({
+  meals = [],
+  onNavigateToScan,
+  onUpdateMeal,
+  onDeleteMeal,
+}) {
+  const todayStr = getLocalDateString();
+  const recentDays = useMemo(() => getRecentDays(5), [todayStr]);
 
-export default function MealHistoryScreen({ meals = [], onNavigateToScan, onDeleteMeal }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDay, setSelectedDay] = useState('18');
+  const [selectedDate, setSelectedDate] = useState('ALL'); // 'ALL' | 'YYYY-MM-DD'
+  const [editingMeal, setEditingMeal] = useState(null);
 
-  // Dynamic calculations from logged meals
-  const totalCalories = meals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
-  const totalProtein = meals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
-  const totalCarbs = meals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
-  const totalFat = meals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
+  // Filter first by selected date (or show all dates)
+  const dateMeals = useMemo(() => {
+    if (selectedDate === 'ALL') return meals;
+    return meals.filter((m) => normalizeMealDate(m) === selectedDate);
+  }, [meals, selectedDate]);
 
-  const filteredMeals = meals.filter((m) =>
-    (m.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (m.mealType || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Then filter by search query
+  const filteredMeals = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return dateMeals;
+    return dateMeals.filter(
+      (m) =>
+        (m.title || '').toLowerCase().includes(q) ||
+        (m.mealType || '').toLowerCase().includes(q) ||
+        normalizeMealDate(m).includes(q)
+    );
+  }, [dateMeals, searchQuery]);
+
+  // Dynamic totals for the active date/filter
+  const totalCalories = filteredMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
+  const totalProtein = filteredMeals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
+  const totalCarbs = filteredMeals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
+  const totalFat = filteredMeals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
+
+  const selectedDayInfo = recentDays.find((d) => d.dateStr === selectedDate);
+  const summaryLabel =
+    selectedDate === 'ALL'
+      ? `TOTAL ACROSS ALL LOGS (${filteredMeals.length})`
+      : selectedDayInfo?.isToday
+      ? 'TOTAL LOGGED TODAY'
+      : `TOTAL LOGGED (${selectedDayInfo?.monthLabel?.toUpperCase() || selectedDate})`;
 
   return (
     <ScrollView
@@ -49,62 +72,68 @@ export default function MealHistoryScreen({ meals = [], onNavigateToScan, onDele
           <MaterialIcons name="search" size={20} color={colors.textMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search logged meals..."
+            placeholder="Search logged meals, category, or date..."
             placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <MaterialIcons name="close" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
-      {/* Date Selector (Weekly Strip) */}
+      {/* Date Selector (Live Calendar Strip + All Logs) */}
       <View style={styles.section}>
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>This Week</Text>
-          <View style={styles.calendarTag}>
-            <MaterialIcons name="calendar-today" size={14} color={colors.primary} />
-            <Text style={styles.calendarText}>Current Cycle</Text>
-          </View>
+          <Text style={styles.sectionTitle}>Filter by Date</Text>
+          <TouchableOpacity
+            style={[styles.calendarTag, selectedDate === 'ALL' && styles.calendarTagActive]}
+            onPress={() => setSelectedDate('ALL')}
+            activeOpacity={0.75}
+          >
+            <MaterialIcons
+              name="calendar-today"
+              size={14}
+              color={selectedDate === 'ALL' ? '#FFFFFF' : colors.primary}
+            />
+            <Text style={[styles.calendarText, selectedDate === 'ALL' && { color: '#FFFFFF' }]}>
+              All ({meals.length})
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.weekStrip}>
-          {DAYS.map((item) => {
-            const isActive = selectedDay === item.date;
+          {recentDays.map((item) => {
+            const isActive = selectedDate === item.dateStr;
+            const dayCount = meals.filter((m) => normalizeMealDate(m) === item.dateStr).length;
             return (
               <TouchableOpacity
-                key={item.date}
-                style={[
-                  styles.dayCard,
-                  isActive && styles.dayCardActive,
-                ]}
-                onPress={() => setSelectedDay(item.date)}
+                key={item.dateStr}
+                style={[styles.dayCard, isActive && styles.dayCardActive]}
+                onPress={() => setSelectedDate(isActive ? 'ALL' : item.dateStr)}
                 activeOpacity={0.7}
               >
-                <Text
-                  style={[
-                    styles.dayLabel,
-                    isActive && styles.dayLabelActive,
-                  ]}
-                >
-                  {item.day}
+                <Text style={[styles.dayLabel, isActive && styles.dayLabelActive]}>
+                  {item.dayLabel}
                 </Text>
-                <Text
-                  style={[
-                    styles.dayNumber,
-                    isActive && styles.dayNumberActive,
-                  ]}
-                >
-                  {item.date}
+                <Text style={[styles.dayNumber, isActive && styles.dayNumberActive]}>
+                  {item.dayNumber}
                 </Text>
+                {dayCount > 0 && (
+                  <View style={[styles.dayDot, isActive && { backgroundColor: '#FFFFFF' }]} />
+                )}
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Daily Summary Mini-Dashboard */}
+        {/* Daily / Filtered Summary Mini-Dashboard */}
         <View style={styles.summaryBox}>
           <View style={styles.summaryLeft}>
-            <Text style={styles.summaryLabel}>TOTAL LOGGED TODAY</Text>
+            <Text style={styles.summaryLabel}>{summaryLabel}</Text>
             <View style={styles.summaryValueRow}>
               <Text style={styles.summaryNumber}>{totalCalories.toLocaleString()}</Text>
               <Text style={styles.summaryUnit}>kcal</Text>
@@ -113,15 +142,21 @@ export default function MealHistoryScreen({ meals = [], onNavigateToScan, onDele
 
           <View style={styles.macrosCluster}>
             <View style={styles.macroStat}>
-              <Text style={[styles.macroStatVal, { color: colors.chartProtein }]}>{totalProtein}g</Text>
+              <Text style={[styles.macroStatVal, { color: colors.chartProtein }]}>
+                {Math.round(totalProtein)}g
+              </Text>
               <Text style={styles.macroStatLbl}>PRO</Text>
             </View>
             <View style={styles.macroStat}>
-              <Text style={[styles.macroStatVal, { color: colors.chartCarbs }]}>{totalCarbs}g</Text>
+              <Text style={[styles.macroStatVal, { color: colors.chartCarbs }]}>
+                {Math.round(totalCarbs)}g
+              </Text>
               <Text style={styles.macroStatLbl}>CARB</Text>
             </View>
             <View style={styles.macroStat}>
-              <Text style={[styles.macroStatVal, { color: colors.chartFat }]}>{totalFat}g</Text>
+              <Text style={[styles.macroStatVal, { color: colors.chartFat }]}>
+                {Math.round(totalFat)}g
+              </Text>
               <Text style={styles.macroStatLbl}>FAT</Text>
             </View>
           </View>
@@ -130,50 +165,67 @@ export default function MealHistoryScreen({ meals = [], onNavigateToScan, onDele
 
       {/* Logged Meals List */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>
-          Logged Items ({filteredMeals.length})
-        </Text>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>Logged Items ({filteredMeals.length})</Text>
+          <Text style={styles.tapHint}>Tap a meal to edit or delete</Text>
+        </View>
 
         {filteredMeals.length === 0 ? (
           <View style={styles.emptyState}>
             <MaterialIcons name="restaurant-menu" size={40} color={colors.mintLight} />
-            <Text style={styles.emptyTitle}>No meals logged for this filter</Text>
-            <Text style={styles.emptySubtitle}>Tap the camera button to snap and log your meal</Text>
+            <Text style={styles.emptyTitle}>
+              {selectedDate === 'ALL'
+                ? 'No meals logged yet'
+                : `No meals logged for ${selectedDayInfo?.monthLabel || selectedDate}`}
+            </Text>
+            <Text style={styles.emptySubtitle}>
+              Tap below to scan or log your meal, or switch back to All
+            </Text>
+            {onNavigateToScan ? (
+              <TouchableOpacity
+                style={styles.emptyActionBtn}
+                onPress={onNavigateToScan}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="camera-alt" size={16} color="#FFFFFF" />
+                <Text style={styles.emptyActionText}>Scan / Log Meal</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : (
-          filteredMeals.map((meal, index) => (
-            <MealCard
-              key={meal.id || index.toString()}
-              title={meal.title || 'Indian Meal'}
-              mealType={meal.mealType || 'Meal'}
-              time={meal.time || 'Logged'}
-              calories={Number(meal.calories) || 0}
-              imageUrl={meal.imageUri || meal.imageUrl || null}
-              protein={meal.protein}
-              carbs={meal.carbs}
-              fat={meal.fat}
-              onPress={() => {
-                Alert.alert(
-                  meal.title || 'Meal Details',
-                  `Type: ${meal.mealType || 'Meal'}\nCalories: ${meal.calories || 0} kcal\nProtein: ${meal.protein || 0}g\nCarbohydrates: ${meal.carbs || 0}g\nFat: ${meal.fat || 0}g`,
-                  [
-                    { text: 'Close', style: 'cancel' },
-                    ...(onDeleteMeal
-                      ? [
-                          {
-                            text: 'Delete Meal',
-                            style: 'destructive',
-                            onPress: () => onDeleteMeal(meal.id),
-                          },
-                        ]
-                      : []),
-                  ]
-                );
-              }}
-            />
-          ))
+          filteredMeals.map((meal, index) => {
+            const mealDate = normalizeMealDate(meal);
+            const displayTime =
+              mealDate === todayStr
+                ? `Today • ${meal.time || 'Logged'}`
+                : `${mealDate} • ${meal.time || 'Logged'}`;
+
+            return (
+              <MealCard
+                key={meal.id || `${mealDate}_${index}`}
+                title={meal.title || meal.name || 'Indian Meal'}
+                mealType={meal.mealType || 'Meal'}
+                time={displayTime}
+                calories={Number(meal.calories) || 0}
+                imageUrl={meal.imageUri || meal.imageUrl || null}
+                protein={meal.protein}
+                carbs={meal.carbs}
+                fat={meal.fat}
+                onPress={() => setEditingMeal(meal)}
+              />
+            );
+          })
         )}
       </View>
+
+      {/* Edit / Delete Meal Modal */}
+      <MealEditModal
+        visible={!!editingMeal}
+        meal={editingMeal}
+        onSave={onUpdateMeal}
+        onDelete={onDeleteMeal}
+        onClose={() => setEditingMeal(null)}
+      />
     </ScrollView>
   );
 }
@@ -233,16 +285,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.textMain,
     fontWeight: '700',
-    marginBottom: 10,
+  },
+  tapHint: {
+    fontSize: 11,
+    color: colors.textMuted,
+    fontWeight: '600',
   },
   calendarTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     backgroundColor: colors.mintLight,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  calendarTagActive: {
+    backgroundColor: colors.primary,
   },
   calendarText: {
     ...typography.labelCaps,
@@ -257,7 +316,7 @@ const styles = StyleSheet.create({
   },
   dayCard: {
     flex: 1,
-    height: 68,
+    height: 70,
     borderRadius: 14,
     backgroundColor: '#FFFFFF',
     borderWidth: 0,
@@ -288,6 +347,13 @@ const styles = StyleSheet.create({
   },
   dayNumberActive: {
     color: '#FFFFFF',
+  },
+  dayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: colors.primary,
+    marginTop: 3,
   },
   summaryBox: {
     backgroundColor: '#FFFFFF',
@@ -360,11 +426,28 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textMain,
     marginTop: 8,
+    textAlign: 'center',
   },
   emptySubtitle: {
     ...typography.bodySm,
     fontSize: 12,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  emptyActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginTop: 14,
+  },
+  emptyActionText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });

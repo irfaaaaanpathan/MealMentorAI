@@ -16,6 +16,7 @@ import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { sendChatMessage } from '../services/aiService';
 import { saveChatMessage, subscribeToChatMessages } from '../services/firestoreService';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 
 const QUICK_PROMPTS = [
   'Analyze today’s logged meals against my health goals',
@@ -29,6 +30,7 @@ export default function AiChatScreen({ currentUser = null, userProfile = null, m
   const [isTyping, setIsTyping] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const scrollViewRef = useRef(null);
+  const { keyboardHeight } = useKeyboardHeight();
 
   const goal = userProfile?.goalTitle || 'Clinical Nutrition & Metabolic Wellness';
   const diet = userProfile?.dietLabel || 'Indian Balanced Diet';
@@ -146,7 +148,7 @@ export default function AiChatScreen({ currentUser = null, userProfile = null, m
         scrollViewRef.current?.scrollToEnd({ animated: true });
       }, 100);
     }
-  }, [messages, isTyping]);
+  }, [messages, isTyping, keyboardHeight]);
 
   const dynamicPrompts = meals.length > 0
     ? [
@@ -160,9 +162,12 @@ export default function AiChatScreen({ currentUser = null, userProfile = null, m
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 25}
+      style={[
+        styles.container,
+        Platform.OS === 'android' && keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
+      ]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       {/* Top Clinical Header */}
       <View style={styles.chatHeader}>
@@ -189,6 +194,7 @@ export default function AiChatScreen({ currentUser = null, userProfile = null, m
         style={styles.chatScroll}
         contentContainerStyle={styles.chatContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.goalReminderCard}>
           <MaterialIcons name="shield" size={16} color={colors.primary} />

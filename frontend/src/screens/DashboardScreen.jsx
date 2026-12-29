@@ -24,8 +24,10 @@ import MedicineWidget from '../components/trackers/MedicineWidget';
 import WorkoutWidget from '../components/trackers/WorkoutWidget';
 import WeightWidget from '../components/trackers/WeightWidget';
 import ManageTrackersModal from '../components/trackers/ManageTrackersModal';
+import MealEditModal from '../components/MealEditModal';
 import { DEFAULT_TRACKER_PREFS, DEFAULT_TRACKER_DATA } from '../services/trackerService';
 import { getTodayLiveSteps, subscribeToLiveSteps, connectPlatformHealthApp } from '../services/healthSyncService';
+import { getLocalDateString, normalizeMealDate } from '../utils/dateUtils';
 
 const { width } = Dimensions.get('window');
 
@@ -39,6 +41,9 @@ export default function DashboardScreen({
   trackersData = DEFAULT_TRACKER_DATA,
   onUpdateTrackerData,
   onUpdateTrackerPreferences,
+  onHealthSynced,
+  onUpdateMeal,
+  onDeleteMeal,
   onNavigateToScan,
   onNavigateToChat,
   onNavigateToReports,
@@ -52,35 +57,44 @@ export default function DashboardScreen({
   // Read genuine steps walked today from device hardware pedometer sensor
   useEffect(() => {
     let isMounted = true;
+    let unsubSteps = null;
+
     getTodayLiveSteps().then((live) => {
       if (isMounted && live && live.count > 0 && onUpdateTrackerData) {
-        onUpdateTrackerData({
-          ...trackersData,
+        onUpdateTrackerData((prev) => ({
+          ...prev,
           steps: {
-            ...trackersData?.steps,
+            ...prev?.steps,
             count: live.count,
             distanceKm: live.distanceKm,
             caloriesBurned: live.caloriesBurned,
             isLiveSensor: true,
           },
-        });
+        }));
       }
     });
 
-    const unsubSteps = subscribeToLiveSteps((sensorSteps) => {
+    subscribeToLiveSteps((sensorSteps) => {
       if (isMounted && onUpdateTrackerData && sensorSteps > 0) {
-        const distanceKm = +(sensorSteps * 0.00075).toFixed(2);
-        const caloriesBurned = Math.round(sensorSteps * 0.04);
-        onUpdateTrackerData((prev) => ({
-          ...prev,
-          steps: {
-            ...prev?.steps,
-            count: (prev?.steps?.count || 0) + sensorSteps,
-            distanceKm,
-            caloriesBurned,
-            isLiveSensor: true,
-          },
-        }));
+        onUpdateTrackerData((prev) => {
+          const nextCount = (prev?.steps?.count || 0) + sensorSteps;
+          return {
+            ...prev,
+            steps: {
+              ...prev?.steps,
+              count: nextCount,
+              distanceKm: +(nextCount * 0.00075).toFixed(2),
+              caloriesBurned: Math.round(nextCount * 0.04),
+              isLiveSensor: true,
+            },
+          };
+        });
+      }
+    }).then((unsub) => {
+      if (isMounted) {
+        unsubSteps = unsub;
+      } else if (typeof unsub === 'function') {
+        unsub();
       }
     });
 
@@ -92,15 +106,19 @@ export default function DashboardScreen({
 
   // Targets based on userProfile or clinical defaults
   const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
-  const targetProtein = Number(userProfile?.dailyProteinTarget) || 125;
-  const targetCarbs = Number(userProfile?.dailyCarbsTarget) || 220;
-  const targetFat = Number(userProfile?.dailyFatTarget) || 55;
+  const targetProtein = Number(userProfile?.dailyProteinTarget || userProfile?.macroGrams?.protein) || 125;
+  const targetCarbs = Number(userProfile?.dailyCarbsTarget || userProfile?.macroGrams?.carbs) || 220;
+  const targetFat = Number(userProfile?.dailyFatTarget || userProfile?.macroGrams?.fats) || 55;
 
-  // Real dynamic calculations from logged meals
-  const currentCalories = meals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
-  const currentProtein = meals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
-  const currentCarbs = meals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
-  const currentFat = meals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
+  // Filter meals strictly to today's local date for Today's Overview
+  const todayStr = getLocalDateString();
+  const todayMeals = meals.filter((m) => normalizeMealDate(m) === todayStr);
+
+  // Real dynamic calculations from today's logged meals
+  const currentCalories = todayMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
+  const currentProtein = todayMeals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
+  const currentCarbs = todayMeals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
+  const currentFat = todayMeals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
 
   const remainingCalories = Math.max(0, targetCalories - currentCalories);
   const firstName = currentUser?.name?.split(' ')[0] || 'Health User';
@@ -195,12 +213,10 @@ export default function DashboardScreen({
     }
   };
 
-  const handleToggleTrackerPref = (trackerId, isEnabled) => {
-    if (onUpdateTrackerPreferences) {
-      onUpdateTrackerPreferences({
-        ...trackerPreferences,
-        [trackerId]: isEnabled,
-      });
+  const handleConnectHealthAndSync = async () => {
+    const res = await connectPlatformHealthApp();
+    if (res?.success && res.metrics && onHealthSynced) {
+      onHealthSynced(res.metrics);
     }
   };
 
@@ -355,7 +371,7 @@ export default function DashboardScreen({
             sleepHours={trackersData?.sleep?.hours || 0}
             onNavigateToScan={onNavigateToScan}
             onUpdateWater={handleWaterChange}
-            onConnectHealth={connectPlatformHealthApp}
+            onConnectHealth={handleConnectHealthAndSync}
           />
         )}
 
@@ -426,7 +442,14 @@ export default function DashboardScreen({
       <ManageTrackersModal
         visible={showManageTrackers}
         preferences={trackerPreferences}
-        onTogglePreference={handleToggleTrackerPref}
+        onTogglePreference={(trackerId, isEnabled) => {
+          if (onUpdateTrackerPreferences) {
+            onUpdateTrackerPreferences({
+              ...trackerPreferences,
+              [trackerId]: isEnabled,
+            });
+          }
+        }}
         onClose={() => setShowManageTrackers(false)}
       />
 
@@ -450,7 +473,7 @@ export default function DashboardScreen({
       {/* Today's Real Logs Section */}
       <View style={styles.section}>
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Today's Logged Meals ({meals.length})</Text>
+          <Text style={styles.sectionTitle}>Today's Logged Meals ({todayMeals.length})</Text>
           <TouchableOpacity
             style={styles.addMealButton}
             onPress={onNavigateToScan}
@@ -461,8 +484,8 @@ export default function DashboardScreen({
           </TouchableOpacity>
         </View>
 
-        {/* Real Logged Meals */}
-        {meals.map((meal, index) => (
+        {/* Real Logged Meals for Today */}
+        {todayMeals.map((meal, index) => (
           <MealCard
             key={meal.id || index.toString()}
             title={meal.title || 'Indian Meal'}
@@ -473,7 +496,7 @@ export default function DashboardScreen({
             protein={meal.protein}
             carbs={meal.carbs}
             fat={meal.fat}
-            onPress={() => setSelectedMeal(meal.id || index)}
+            onPress={() => setSelectedMeal(meal)}
           />
         ))}
 
@@ -488,6 +511,15 @@ export default function DashboardScreen({
           <Text style={styles.emptyMealSubtext}>Tap to take a photo, scan a plate, or choose from gallery</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Edit / Delete Meal Modal */}
+      <MealEditModal
+        visible={!!selectedMeal}
+        meal={selectedMeal}
+        onSave={onUpdateMeal}
+        onDelete={onDeleteMeal}
+        onClose={() => setSelectedMeal(null)}
+      />
     </ScrollView>
   );
 }

@@ -11,6 +11,7 @@ import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { getLocalDateString, normalizeMealDate } from '../utils/dateUtils';
 
 const { width } = Dimensions.get('window');
 const CHART_WIDTH = width - 72;
@@ -20,9 +21,9 @@ export default function AnalyticsScreen({ meals = [], userProfile = null, onNavi
   const [selectedRange, setSelectedRange] = useState('Week'); // 'Day' | 'Week' | 'Month'
 
   const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
-  const targetProtein = Number(userProfile?.dailyProteinTarget) || 125;
-  const targetCarbs = Number(userProfile?.dailyCarbsTarget) || 220;
-  const targetFat = Number(userProfile?.dailyFatTarget) || 55;
+  const targetProtein = Number(userProfile?.dailyProteinTarget || userProfile?.macroGrams?.protein) || 125;
+  const targetCarbs = Number(userProfile?.dailyCarbsTarget || userProfile?.macroGrams?.carbs) || 220;
+  const targetFat = Number(userProfile?.dailyFatTarget || userProfile?.macroGrams?.fats) || 55;
 
   // Build real 7-day calorie tracking from user's logged meals
   const { points, avgCalories, hasLoggedData } = useMemo(() => {
@@ -34,21 +35,14 @@ export default function AnalyticsScreen({ meals = [], userProfile = null, onNavi
       const d = new Date(today);
       d.setDate(today.getDate() - i);
       const dayName = days[d.getDay()];
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = getLocalDateString(d);
       last7Days.push({ dateStr, dayName, isToday: i === 0 });
     }
 
-    // Group meals by date
+    // Group meals by local date
     const caloriesByDate = {};
     meals.forEach((m) => {
-      let mDate = null;
-      if (m.date) {
-        mDate = String(m.date).split('T')[0];
-      } else if (m.createdAt) {
-        mDate = String(m.createdAt).split('T')[0];
-      } else {
-        mDate = today.toISOString().split('T')[0];
-      }
+      const mDate = normalizeMealDate(m);
       caloriesByDate[mDate] = (caloriesByDate[mDate] || 0) + (Number(m.calories) || 0);
     });
 
@@ -62,7 +56,6 @@ export default function AnalyticsScreen({ meals = [], userProfile = null, onNavi
         totalLoggedCalories += cals;
         daysWithCalories += 1;
       }
-      // Calculate Y coordinate (inverted: 0 is top, CHART_HEIGHT is bottom)
       const ratio = Math.min(1, cals / maxChartCalories);
       const y = Math.round(CHART_HEIGHT - ratio * (CHART_HEIGHT - 30) - 15);
       const x = Math.round((index / 6) * CHART_WIDTH);
@@ -77,12 +70,22 @@ export default function AnalyticsScreen({ meals = [], userProfile = null, onNavi
     };
   }, [meals, targetCalories]);
 
-  // Real Macro distribution from logged meals
+  // Filter meals for the selected range (Day = today, Week = last 7 days, Month = last 30 days)
+  const rangedMeals = useMemo(() => {
+    const today = new Date();
+    const daysBack = selectedRange === 'Day' ? 0 : selectedRange === 'Week' ? 6 : 29;
+    const cutoff = new Date(today);
+    cutoff.setDate(today.getDate() - daysBack);
+    const cutoffStr = getLocalDateString(cutoff);
+    return meals.filter((m) => normalizeMealDate(m) >= cutoffStr);
+  }, [meals, selectedRange]);
+
+  // Real Macro distribution from logged meals in range
   const { macroRatios, totals, hasMacros } = useMemo(() => {
-    const totalP = meals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
-    const totalC = meals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
-    const totalF = meals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
-    const totalFiber = meals.reduce((sum, m) => sum + (Number(m.fiber) || 0), 0);
+    const totalP = rangedMeals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
+    const totalC = rangedMeals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
+    const totalF = rangedMeals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
+    const totalFiber = rangedMeals.reduce((sum, m) => sum + (Number(m.fiber) || 0), 0);
 
     const proteinKcal = totalP * 4;
     const carbsKcal = totalC * 4;
@@ -110,7 +113,7 @@ export default function AnalyticsScreen({ meals = [], userProfile = null, onNavi
       totals: { protein: 0, carbs: 0, fat: 0, fiber: 0 },
       hasMacros: false,
     };
-  }, [meals, targetProtein, targetCarbs, targetFat]);
+  }, [rangedMeals, targetProtein, targetCarbs, targetFat]);
 
   const pathData = `M${points.map((p) => `${p.x},${p.y}`).join(' L')}`;
   const targetY = Math.round(CHART_HEIGHT - (targetCalories / Math.max(targetCalories * 1.35, 2600)) * (CHART_HEIGHT - 30) - 15);
@@ -313,19 +316,19 @@ export default function AnalyticsScreen({ meals = [], userProfile = null, onNavi
           </View>
 
           <View style={styles.nutrientRow}>
-            <Text style={styles.nutrientName}>Total Meals Logged</Text>
+            <Text style={styles.nutrientName}>Total Meals ({selectedRange})</Text>
             <View style={styles.nutrientProgressBar}>
               <View
                 style={[
                   styles.nutrientProgressFill,
                   {
-                    width: `${Math.min(100, meals.length * 25)}%`,
+                    width: `${Math.min(100, rangedMeals.length * 25)}%`,
                     backgroundColor: colors.chartCalories,
                   },
                 ]}
               />
             </View>
-            <Text style={styles.nutrientPct}>{meals.length} meals</Text>
+            <Text style={styles.nutrientPct}>{rangedMeals.length} meals</Text>
           </View>
         </View>
       </View>

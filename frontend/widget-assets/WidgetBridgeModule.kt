@@ -23,41 +23,35 @@ class WidgetBridgeModule(reactContext: ReactApplicationContext) : ReactContextBa
         targetSleep: Double,
         workout: Int
     ) {
-        val context = reactApplicationContext
-        val prefs = context.getSharedPreferences("mealmentor_widget_prefs", Context.MODE_PRIVATE)
-        prefs.edit().apply {
-            putInt("calories", calories)
-            putInt("target_calories", targetCalories)
-            putInt("steps", steps)
-            putInt("target_steps", targetSteps)
-            putInt("water", water)
-            putInt("target_water", targetWater)
-            putFloat("sleep", sleep.toFloat())
-            putFloat("target_sleep", targetSleep.toFloat())
-            putInt("workout", workout)
-            apply()
-        }
-
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-
-        // 1. Update Master Overview Widget
-        val masterIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MasterOverviewWidgetProvider::class.java))
-        if (masterIds != null && masterIds.isNotEmpty()) {
-            val intent = Intent(context, MasterOverviewWidgetProvider::class.java).apply {
-                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, masterIds)
+        try {
+            val context = reactApplicationContext
+            val prefs = context.getSharedPreferences("mealmentor_widget_prefs", Context.MODE_PRIVATE)
+            prefs.edit().apply {
+                putInt("calories", calories)
+                putInt("target_calories", targetCalories)
+                putInt("steps", steps)
+                putInt("target_steps", targetSteps)
+                putInt("water", water)
+                putInt("target_water", targetWater)
+                putFloat("sleep", sleep.toFloat())
+                putFloat("target_sleep", targetSleep.toFloat())
+                putInt("workout", workout)
+                apply()
             }
-            context.sendBroadcast(intent)
-        }
 
-        // 2. Update Quick Trackers Widget
-        val quickIds = appWidgetManager.getAppWidgetIds(ComponentName(context, QuickTrackersWidgetProvider::class.java))
-        if (quickIds != null && quickIds.isNotEmpty()) {
-            val intent = Intent(context, QuickTrackersWidgetProvider::class.java).apply {
-                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, quickIds)
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+
+            // 1. Update Master Overview Widget
+            val masterIds = appWidgetManager.getAppWidgetIds(ComponentName(context, MasterOverviewWidgetProvider::class.java))
+            if (masterIds != null && masterIds.isNotEmpty()) {
+                val intent = Intent(context, MasterOverviewWidgetProvider::class.java).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, masterIds)
+                }
+                context.sendBroadcast(intent)
             }
-            context.sendBroadcast(intent)
+        } catch (_: Exception) {
+            // Never allow widget sync issues to crash the main React Native activity
         }
     }
 }

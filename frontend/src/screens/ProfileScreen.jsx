@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { saveUserProfile } from '../services/firestoreService';
+import { connectPlatformHealthApp, isHealthAppConnected } from '../services/healthSyncService';
 
 export default function ProfileScreen({
   currentUser,
@@ -26,10 +27,33 @@ export default function ProfileScreen({
   onExportPdf,
   onNavigateToReports,
   onNavigateToAnalytics,
+  onHealthSynced,
 }) {
   const [portionAlerts, setPortionAlerts] = useState(true);
   const [hydrationAlerts, setHydrationAlerts] = useState(true);
   const [proactiveNudges, setProactiveNudges] = useState(true);
+  const [healthConnected, setHealthConnected] = useState(false);
+  const [isSyncingHealth, setIsSyncingHealth] = useState(false);
+
+  useEffect(() => {
+    isHealthAppConnected().then((connected) => setHealthConnected(connected)).catch(() => { });
+  }, []);
+
+  const handleConnectOrSyncHealth = async () => {
+    if (isSyncingHealth) return;
+    setIsSyncingHealth(true);
+    try {
+      const res = await connectPlatformHealthApp();
+      if (res?.success) {
+        setHealthConnected(true);
+        if (onHealthSynced && res.metrics) {
+          onHealthSynced(res.metrics);
+        }
+      }
+    } finally {
+      setIsSyncingHealth(false);
+    }
+  };
 
   // Profile image: defaults automatically to Google login photo, with custom update option
   const [profileImage, setProfileImage] = useState(
@@ -44,7 +68,7 @@ export default function ProfileScreen({
     } else {
       AsyncStorage.getItem('mealmentor_user_photo').then((saved) => {
         if (saved) setProfileImage(saved);
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [currentUser?.photoURL, userProfile?.photoURL]);
 
@@ -69,9 +93,9 @@ export default function ProfileScreen({
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const newUri = result.assets[0].uri;
         setProfileImage(newUri);
-        await AsyncStorage.setItem('mealmentor_user_photo', newUri).catch(() => {});
+        await AsyncStorage.setItem('mealmentor_user_photo', newUri).catch(() => { });
         if (currentUser?.uid) {
-          saveUserProfile(currentUser.uid, { photoURL: newUri }).catch(() => {});
+          saveUserProfile(currentUser.uid, { photoURL: newUri }).catch(() => { });
         }
       }
     } catch (err) {
@@ -337,17 +361,64 @@ export default function ProfileScreen({
 
         <View style={styles.divider} />
 
+        {/* Platform Health Connect / Apple Health Integration Card */}
+        <View style={styles.healthConnectCard}>
+          <View style={styles.healthConnectLeft}>
+            <View style={styles.healthConnectIcon}>
+              <MaterialIcons name="favorite" size={20} color="#E11D48" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.healthConnectTitle}>
+                {Platform.OS === 'ios' ? 'Apple HealthKit' : 'Google Health Connect'}
+              </Text>
+              <Text style={styles.healthConnectSub}>
+                {healthConnected
+                  ? 'Connected • Syncs steps, water, sleep & active calories'
+                  : 'Connect to sync real-time steps, water, sleep & burned kcal'}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            style={[
+              styles.healthConnectBtn,
+              healthConnected && styles.healthConnectBtnActive,
+            ]}
+            onPress={handleConnectOrSyncHealth}
+            activeOpacity={0.85}
+          >
+            <MaterialIcons
+              name={healthConnected ? 'sync' : 'link'}
+              size={15}
+              color={healthConnected ? '#059669' : '#FFFFFF'}
+            />
+            <Text
+              style={[
+                styles.healthConnectBtnText,
+                healthConnected && styles.healthConnectBtnTextActive,
+              ]}
+            >
+              {isSyncingHealth
+                ? 'Syncing...'
+                : healthConnected
+                  ? 'Sync Now'
+                  : 'Connect'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Integrations Row */}
         <View style={styles.integrationsRow}>
           <View style={styles.integrationItem}>
             <View style={styles.onlineDot} />
             <MaterialIcons name="favorite" size={16} color="#E11D48" />
-            <Text style={styles.integrationLabel}>Apple Health / Google Fit</Text>
+            <Text style={styles.integrationLabel}>
+              {Platform.OS === 'ios' ? 'Apple HealthKit' : 'Google Health Connect'}
+            </Text>
           </View>
           <View style={styles.integrationItem}>
             <View style={styles.onlineDot} />
-            <MaterialIcons name="health-and-safety" size={16} color={colors.primary} />
-            <Text style={styles.integrationLabel}>ABDM Ayushman Bharat</Text>
+            <MaterialIcons name="cloud-done" size={16} color={colors.primary} />
+            <Text style={styles.integrationLabel}>Azure Cloud Vault</Text>
           </View>
         </View>
       </View>
@@ -435,7 +506,7 @@ export default function ProfileScreen({
         </TouchableOpacity>
       </View>
 
-      {/* ABDM Trust Footnote with Brand Logo */}
+      {/* Clinical Cloud Vault Footnote with Brand Logo */}
       <View style={styles.footerTrust}>
         <Image
           source={require('../../assets/app-logo.png')}
@@ -444,7 +515,7 @@ export default function ProfileScreen({
         />
         <MaterialIcons name="security" size={15} color={colors.primary} />
         <Text style={styles.footerTrustText}>
-          MealMentor AI • ABDM Integrated & Clinical Vault
+          MealMentor AI • Encrypted Cloud Health Vault
         </Text>
       </View>
     </ScrollView>
@@ -624,19 +695,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
     marginBottom: 14,
   },
   sectionTitleLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 12,
+    flex: 1,
+    flexShrink: 1,
   },
   sectionTitle: {
     ...typography.headlineSm,
     fontSize: 16,
     color: colors.textPrimary,
     fontWeight: '700',
+    flexShrink: 1,
   },
   sectionHeaderLink: {
     ...typography.bodySm,
@@ -733,9 +807,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: colors.mintLight,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 8,
+    flexShrink: 0,
   },
   syncNowText: {
     ...typography.labelCaps,
@@ -954,6 +1029,67 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  healthConnectCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 12,
+    gap: 10,
+  },
+  healthConnectLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  healthConnectIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#FFE4E6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  healthConnectTitle: {
+    ...typography.bodySm,
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  healthConnectSub: {
+    ...typography.bodySm,
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  healthConnectBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  healthConnectBtnActive: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  healthConnectBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  healthConnectBtnTextActive: {
+    color: '#059669',
   },
   emptyReportBox: {
     flexDirection: 'row',

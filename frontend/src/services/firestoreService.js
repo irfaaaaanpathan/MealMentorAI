@@ -2,17 +2,40 @@ import {
   doc,
   setDoc,
   getDoc,
+  updateDoc,
   collection,
   addDoc,
-  getDocs,
   query,
   orderBy,
   limit,
   serverTimestamp,
   onSnapshot,
+  deleteDoc,
 } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db } from '../config/firebase';
+import { getLocalDateString, normalizeMealDate } from '../utils/dateUtils';
+
+const MEALS_CACHE_KEY = (uid) => `mealmentor_meals_${uid}`;
+const DELETED_MEALS_KEY = (uid) => `mealmentor_deleted_meals_${uid}`;
+
+async function getDeletedIds(uid) {
+  try {
+    const raw = await AsyncStorage.getItem(DELETED_MEALS_KEY(uid));
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function addDeletedId(uid, mealId) {
+  if (!mealId) return;
+  try {
+    const current = await getDeletedIds(uid);
+    const next = [mealId, ...current.filter((id) => id !== mealId)].slice(0, 100);
+    await AsyncStorage.setItem(DELETED_MEALS_KEY(uid), JSON.stringify(next));
+  } catch {}
+}
 
 /**
  * Save or update user health profile & clinical targets
@@ -21,7 +44,6 @@ import { db } from '../config/firebase';
 export const saveUserProfile = async (uid, profileData) => {
   if (!uid) return { success: false, error: 'No user ID provided' };
 
-  // Always cache locally in AsyncStorage for resilient offline/multiplatform experience
   try {
     await AsyncStorage.setItem(
       `mealmentor_profile_${uid}`,
@@ -44,7 +66,6 @@ export const saveUserProfile = async (uid, profileData) => {
     return { success: true };
   } catch (error) {
     console.warn('Firestore saveUserProfile warning (cached locally):', error.message);
-    // Return success since profile is safely cached locally and available immediately
     return { success: true, localOnly: true, warning: error.message };
   }
 };
@@ -59,7 +80,6 @@ export const getUserProfile = async (uid) => {
     const snap = await getDoc(userDocRef);
     if (snap.exists()) {
       const data = snap.data();
-      // Keep local cache fresh
       AsyncStorage.setItem(`mealmentor_profile_${uid}`, JSON.stringify(data)).catch(() => {});
       return data;
     }
@@ -67,7 +87,6 @@ export const getUserProfile = async (uid) => {
     console.warn('Firestore getUserProfile warning (reading local cache):', error.message);
   }
 
-  // Fallback to local cache if Firestore call failed or permission was denied
   try {
     const cached = await AsyncStorage.getItem(`mealmentor_profile_${uid}`);
     if (cached) {
@@ -86,19 +105,27 @@ export const getUserProfile = async (uid) => {
 export const logMeal = async (uid, mealData) => {
   if (!uid) return { success: false, error: 'User must be authenticated' };
 
-  const localId = `meal_${Date.now()}`;
+  const localId = mealData.localId || mealData.id || `meal_${Date.now().toString(36)}`;
+  const { id: _ignoredId, ...cleanFields } = mealData;
+  const normalizedDate = normalizeMealDate(cleanFields);
+
   const mealPayload = {
+    ...cleanFields,
     id: localId,
-    ...mealData,
-    createdAt: new Date().toISOString(),
+    localId,
+    date: normalizedDate,
+    createdAtIso: cleanFields.createdAtIso || new Date().toISOString(),
   };
 
-  // Cache meal in local meals list
+  // Cache meal in local meals list immediately
   try {
-    const stored = await AsyncStorage.getItem(`mealmentor_meals_${uid}`);
+    const stored = await AsyncStorage.getItem(MEALS_CACHE_KEY(uid));
     const list = stored ? JSON.parse(stored) : [];
-    list.unshift(mealPayload);
-    await AsyncStorage.setItem(`mealmentor_meals_${uid}`, JSON.stringify(list.slice(0, 50)));
+    const updated = [
+      mealPayload,
+      ...list.filter((m) => m.id !== localId && m.localId !== localId),
+    ].slice(0, 100);
+    await AsyncStorage.setItem(MEALS_CACHE_KEY(uid), JSON.stringify(updated));
   } catch (err) {
     console.warn('AsyncStorage meal cache error:', err);
   }
@@ -106,13 +133,74 @@ export const logMeal = async (uid, mealData) => {
   try {
     const mealsCol = collection(db, 'users', uid, 'meals');
     const docRef = await addDoc(mealsCol, {
-      ...mealData,
+      ...cleanFields,
+      localId,
+      date: normalizedDate,
+      createdAtIso: mealPayload.createdAtIso,
       createdAt: serverTimestamp(),
     });
-    return { success: true, id: docRef.id };
+
+    // Replace temporary localId with Firestore doc.id in local cache so future updates/deletes match doc.id
+    try {
+      const stored = await AsyncStorage.getItem(MEALS_CACHE_KEY(uid));
+      const list = stored ? JSON.parse(stored) : [];
+      const syncedList = list.map((m) =>
+        m.id === localId || m.localId === localId ? { ...m, id: docRef.id, localId } : m
+      );
+      await AsyncStorage.setItem(MEALS_CACHE_KEY(uid), JSON.stringify(syncedList));
+    } catch {}
+
+    return { success: true, id: docRef.id, localId };
   } catch (error) {
     console.warn('Firestore logMeal warning (saved locally):', error.message);
-    return { success: true, id: localId, localOnly: true };
+    return { success: true, id: localId, localId, localOnly: true };
+  }
+};
+
+/**
+ * Update an existing logged meal in local cache and Firestore
+ */
+export const updateMeal = async (uid, mealId, updates) => {
+  if (!uid || !mealId) return { success: false, error: 'Invalid parameters' };
+
+  const cleanUpdates = { ...updates };
+  if (cleanUpdates.date) {
+    cleanUpdates.date = normalizeMealDate({ date: cleanUpdates.date });
+  }
+
+  let matchedLocalId = null;
+  try {
+    const stored = await AsyncStorage.getItem(MEALS_CACHE_KEY(uid));
+    if (stored) {
+      const list = JSON.parse(stored).map((m) => {
+        if (m.id === mealId || m.localId === mealId) {
+          matchedLocalId = m.id;
+          return { ...m, ...cleanUpdates, updatedAtIso: new Date().toISOString() };
+        }
+        return m;
+      });
+      await AsyncStorage.setItem(MEALS_CACHE_KEY(uid), JSON.stringify(list));
+    }
+  } catch (err) {
+    console.warn('AsyncStorage updateMeal cache error:', err);
+  }
+
+  const targetDocId = matchedLocalId || mealId;
+  // Skip Firestore update if document only has a temporary local ID
+  if (String(targetDocId).startsWith('meal_')) {
+    return { success: true, localOnly: true };
+  }
+
+  try {
+    const mealDocRef = doc(db, 'users', uid, 'meals', targetDocId);
+    await updateDoc(mealDocRef, {
+      ...cleanUpdates,
+      updatedAt: serverTimestamp(),
+    });
+    return { success: true };
+  } catch (error) {
+    console.warn('Firestore updateMeal warning (updated locally):', error.message);
+    return { success: true, localOnly: true };
   }
 };
 
@@ -122,7 +210,6 @@ export const logMeal = async (uid, mealData) => {
 export const subscribeToUserProfile = (uid, callback) => {
   if (!uid) return () => {};
 
-  // First check local cache to immediately populate UI without delay
   AsyncStorage.getItem(`mealmentor_profile_${uid}`)
     .then((cached) => {
       if (cached) callback(JSON.parse(cached));
@@ -149,13 +236,12 @@ export const subscribeToUserProfile = (uid, callback) => {
 };
 
 /**
- * Real-time listener for recently logged meals with resilient local storage fallback
+ * Real-time listener for logged meals with resilient local storage fallback
  */
 export const subscribeToMeals = (uid, callback) => {
   if (!uid) return () => {};
 
-  // Immediately read local cached meals so UI is never empty
-  AsyncStorage.getItem(`mealmentor_meals_${uid}`)
+  AsyncStorage.getItem(MEALS_CACHE_KEY(uid))
     .then((cached) => {
       if (cached) {
         const parsed = JSON.parse(cached);
@@ -167,19 +253,29 @@ export const subscribeToMeals = (uid, callback) => {
     .catch(() => {});
 
   const mealsCol = collection(db, 'users', uid, 'meals');
-  const q = query(mealsCol, orderBy('createdAt', 'desc'), limit(30));
+  const q = query(mealsCol, orderBy('createdAt', 'desc'), limit(100));
   return onSnapshot(
     q,
     async (snapshot) => {
+      const deletedIds = await getDeletedIds(uid);
       const cloudMeals = [];
-      snapshot.forEach((doc) => {
-        cloudMeals.push({ id: doc.id, ...doc.data() });
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        // Keep Firestore document ID authoritative so deletes & edits always target the right document
+        const mealObj = {
+          ...data,
+          id: docSnap.id,
+          date: normalizeMealDate(data),
+        };
+        if (!deletedIds.includes(mealObj.id) && !deletedIds.includes(mealObj.localId)) {
+          cloudMeals.push(mealObj);
+        }
       });
 
-      // Merge with local meals so newly logged items are never erased if cloud is empty or syncing
+      // Merge any local-only unsynced meals (not yet in Firestore and not deleted)
       let localMeals = [];
       try {
-        const stored = await AsyncStorage.getItem(`mealmentor_meals_${uid}`);
+        const stored = await AsyncStorage.getItem(MEALS_CACHE_KEY(uid));
         if (stored) {
           localMeals = JSON.parse(stored);
         }
@@ -187,25 +283,38 @@ export const subscribeToMeals = (uid, callback) => {
 
       const combined = [...cloudMeals];
       for (const loc of localMeals) {
+        if (deletedIds.includes(loc.id) || deletedIds.includes(loc.localId)) {
+          continue;
+        }
         const exists = combined.some(
           (m) =>
             m.id === loc.id ||
+            (loc.localId && (m.localId === loc.localId || m.id === loc.localId)) ||
             (m.title === loc.title && m.time === loc.time && m.date === loc.date)
         );
-        if (!exists) {
-          combined.push(loc);
+        if (!exists && String(loc.id || '').startsWith('meal_')) {
+          combined.push({ ...loc, date: normalizeMealDate(loc) });
         }
       }
 
+      // Sort newest first by date then createdAtIso/createdAt
+      combined.sort((a, b) => {
+        const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+        if (dateCmp !== 0) return dateCmp;
+        const aTime = a.createdAtIso || '';
+        const bTime = b.createdAtIso || '';
+        return String(bTime).localeCompare(String(aTime));
+      });
+
       await AsyncStorage.setItem(
-        `mealmentor_meals_${uid}`,
-        JSON.stringify(combined.slice(0, 50))
+        MEALS_CACHE_KEY(uid),
+        JSON.stringify(combined.slice(0, 100))
       ).catch(() => {});
       callback(combined);
     },
     (err) => {
       console.warn('Firestore meals listen warning (using local):', err.message);
-      AsyncStorage.getItem(`mealmentor_meals_${uid}`).then((cached) => {
+      AsyncStorage.getItem(MEALS_CACHE_KEY(uid)).then((cached) => {
         if (cached) callback(JSON.parse(cached));
       });
     }
@@ -218,20 +327,28 @@ export const subscribeToMeals = (uid, callback) => {
 export const deleteMeal = async (uid, mealId) => {
   if (!uid || !mealId) return { success: false, error: 'Invalid parameters' };
 
-  // Update local cache
+  await addDeletedId(uid, mealId);
+
   try {
-    const stored = await AsyncStorage.getItem(`mealmentor_meals_${uid}`);
+    const stored = await AsyncStorage.getItem(MEALS_CACHE_KEY(uid));
     if (stored) {
-      const list = JSON.parse(stored).filter((m) => m.id !== mealId);
-      await AsyncStorage.setItem(`mealmentor_meals_${uid}`, JSON.stringify(list));
+      const parsed = JSON.parse(stored);
+      const target = parsed.find((m) => m.id === mealId || m.localId === mealId);
+      if (target?.localId) await addDeletedId(uid, target.localId);
+      if (target?.id) await addDeletedId(uid, target.id);
+      const list = parsed.filter((m) => m.id !== mealId && m.localId !== mealId);
+      await AsyncStorage.setItem(MEALS_CACHE_KEY(uid), JSON.stringify(list));
     }
   } catch (err) {
     console.warn('AsyncStorage deleteMeal cache error:', err);
   }
 
+  if (String(mealId).startsWith('meal_')) {
+    return { success: true, localOnly: true };
+  }
+
   try {
     const mealDocRef = doc(db, 'users', uid, 'meals', mealId);
-    const { deleteDoc } = await import('firebase/firestore');
     await deleteDoc(mealDocRef);
     return { success: true };
   } catch (error) {
@@ -245,7 +362,7 @@ export const deleteMeal = async (uid, mealId) => {
  */
 export const saveWaterIntake = async (uid, glasses) => {
   if (!uid) return { success: false, error: 'User must be authenticated' };
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDateString();
 
   try {
     await AsyncStorage.setItem(`mealmentor_water_${uid}_${today}`, String(glasses));
@@ -276,9 +393,8 @@ export const saveWaterIntake = async (uid, glasses) => {
  */
 export const subscribeToWaterIntake = (uid, callback) => {
   if (!uid) return () => {};
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDateString();
 
-  // Immediately notify from local storage
   AsyncStorage.getItem(`mealmentor_water_${uid}_${today}`)
     .then((val) => {
       if (val !== null) callback(parseInt(val, 10) || 0);
@@ -335,8 +451,8 @@ export const subscribeToChatMessages = (uid, callback) => {
     q,
     (snapshot) => {
       const messages = [];
-      snapshot.forEach((doc) => {
-        messages.push({ id: doc.id, ...doc.data() });
+      snapshot.forEach((docSnap) => {
+        messages.push({ ...docSnap.data(), id: docSnap.id });
       });
       callback(messages);
     },

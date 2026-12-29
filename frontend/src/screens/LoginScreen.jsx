@@ -18,10 +18,9 @@ import GoogleSignInButton from '../components/GoogleSignInButton';
 import {
   loginWithEmail,
   signInWithGoogle,
-  signInAsDemoUser,
 } from '../services/authService';
 
-export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
+export default function LoginScreen({ onLoginSuccess, onNavigateToRegister, onForgotPassword }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -155,7 +154,7 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
           <View style={styles.inputGroup}>
             <View style={styles.passwordLabelRow}>
               <Text style={styles.inputLabel}>Password</Text>
-              <TouchableOpacity activeOpacity={0.7}>
+              <TouchableOpacity activeOpacity={0.7} onPress={onForgotPassword}>
                 <Text style={styles.forgotPasswordText}>Forgot?</Text>
               </TouchableOpacity>
             </View>
@@ -198,30 +197,6 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }) {
                 <MaterialIcons name="arrow-forward" size={18} color={colors.onPrimary} />
               </View>
             )}
-          </TouchableOpacity>
-
-          {/* Quick Instant Test Login (1-Tap for instant iOS & Android evaluation without setup hurdles) */}
-          <TouchableOpacity
-            style={styles.demoLoginBtn}
-            onPress={async () => {
-              setIsLoading(true);
-              setErrorMessage('');
-              try {
-                const res = await signInAsDemoUser('clinical');
-                if (res.success) {
-                  onLoginSuccess(res.user);
-                }
-              } catch (e) {
-                console.warn(e);
-              } finally {
-                setIsLoading(false);
-              }
-            }}
-            activeOpacity={0.8}
-            disabled={isLoading || isGoogleLoading}
-          >
-            <MaterialIcons name="verified-user" size={17} color={colors.primary} />
-            <Text style={styles.demoLoginBtnText}>Instant Clinical Demo (1-Tap Test)</Text>
           </TouchableOpacity>
         </View>
 
@@ -407,24 +382,6 @@ const styles = StyleSheet.create({
     color: colors.onPrimary,
     fontWeight: '700',
     textTransform: 'none',
-  },
-  demoLoginBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 12,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: colors.mintLight,
-    borderWidth: 1,
-    borderColor: '#A7F0E6',
-  },
-  demoLoginBtnText: {
-    ...typography.bodySm,
-    color: colors.primary,
-    fontWeight: '700',
-    fontSize: 13,
   },
   dividerContainer: {
     flexDirection: 'row',

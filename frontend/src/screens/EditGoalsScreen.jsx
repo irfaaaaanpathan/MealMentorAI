@@ -12,6 +12,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 
 /**
  * Screen 22 — Edit Health Goals
@@ -49,6 +50,7 @@ export default function EditGoalsScreen({
   const [selectedConditions, setSelectedConditions] = useState(
     userProfile?.medicalConditions || ['None']
   );
+  const { keyboardHeight } = useKeyboardHeight();
 
   const kgRemaining = Math.max(0, (currentWeight - targetWeight)).toFixed(1);
 
@@ -131,8 +133,12 @@ export default function EditGoalsScreen({
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          keyboardHeight > 0 ? { paddingBottom: keyboardHeight + 40 } : null,
+        ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Metabolic Target: Weight Goals */}
         <View style={styles.cardSection}>

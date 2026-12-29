@@ -4,6 +4,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import CircularProgress from '../CircularProgress';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 
 export default function SleepWidget({
   hours = 7.2,
@@ -13,6 +14,7 @@ export default function SleepWidget({
 }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [inputHours, setInputHours] = useState(String(hours));
+  const { keyboardHeight } = useKeyboardHeight();
   const progress = Math.min(1, hours / Math.max(1, targetHours));
 
   const handleSave = () => {
@@ -58,7 +60,7 @@ export default function SleepWidget({
           <Text style={styles.targetNote}>of {targetHours} hrs target</Text>
 
           <View style={styles.qualityPill}>
-            <MaterialIcons name="sparkles" size={12} color="#7C4DFF" />
+            <MaterialIcons name="auto-awesome" size={12} color="#7C4DFF" />
             <Text style={styles.qualityText}>{quality}</Text>
           </View>
         </View>
@@ -78,7 +80,7 @@ export default function SleepWidget({
 
       {/* Quick Edit Modal */}
       <Modal visible={modalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null]}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Log Last Night's Sleep</Text>
             <Text style={styles.modalSub}>Enter total hours of restorative sleep</Text>

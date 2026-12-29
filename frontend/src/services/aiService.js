@@ -87,16 +87,17 @@ async function directGeminiVisionFallback(base64Image, userContext) {
     const prompt = `You are an expert AI clinical nutritionist. Analyze this Indian or international meal photo.
 Return ONLY a valid JSON object (no markdown fences, no formatting) with this exact schema:
 {
-  "foodName": "Name of dish",
-  "portionSize": "Estimated portion (e.g. 1 cup, 2 rotis)",
-  "confidenceScore": 0.95,
+  "isFood": true,
+  "dishName": "Name of dish",
+  "servingSize": "Estimated portion (e.g. 1 cup, 2 rotis)",
+  "confidence": "high|medium|low",
   "calories": 320,
   "protein": 14,
   "carbs": 45,
   "fat": 10,
   "fiber": 6,
   "glycemicImpact": "Low|Medium|High",
-  "clinicalAdvice": "Specific health advice for this dish",
+  "notes": "Specific health advice for this dish",
   "ingredients": ["ingredient 1", "ingredient 2"]
 }`;
 
@@ -126,9 +127,20 @@ Return ONLY a valid JSON object (no markdown fences, no formatting) with this ex
     const json = await res.json();
     const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
     if (rawText) {
-      const cleanJson = rawText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-      const parsed = JSON.parse(cleanJson);
-      return { success: true, data: parsed };
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+      const isFood = parsed.isFood !== false && parsed.dishName !== 'No Food Detected';
+      return {
+        success: true,
+        data: {
+          ...parsed,
+          isFood,
+          dishName: parsed.dishName || parsed.foodName || (isFood ? 'Detected Meal' : 'No Food Detected'),
+          servingSize: parsed.servingSize || parsed.portionSize || '1 standard serving',
+          notes: parsed.notes || parsed.clinicalAdvice || '',
+          confidence: parsed.confidence || 'medium',
+        },
+      };
     }
   } catch (e) {
     console.warn('Direct Gemini vision fallback error:', e);
@@ -142,14 +154,14 @@ Return ONLY a valid JSON object (no markdown fences, no formatting) with this ex
 export async function sendChatMessage(message, userContext = null, conversationHistory = [], meals = []) {
   const formattedMeals = Array.isArray(meals)
     ? meals.slice(0, 15).map((m) => ({
-        title: m.title || m.name || 'Meal',
-        mealType: m.mealType || 'Meal',
-        time: m.time || 'Today',
-        calories: Number(m.calories) || 0,
-        protein: Number(m.protein) || 0,
-        carbs: Number(m.carbs) || 0,
-        fat: Number(m.fat) || 0,
-      }))
+      title: m.title || m.name || 'Meal',
+      mealType: m.mealType || 'Meal',
+      time: m.time || 'Today',
+      calories: Number(m.calories) || 0,
+      protein: Number(m.protein) || 0,
+      carbs: Number(m.carbs) || 0,
+      fat: Number(m.fat) || 0,
+    }))
     : [];
 
   try {
@@ -160,24 +172,24 @@ export async function sendChatMessage(message, userContext = null, conversationH
         message,
         userContext: userContext
           ? {
-              name: userContext.fullName || userContext.name,
-              age: userContext.age,
-              gender: userContext.gender,
-              heightCm: userContext.heightCm,
-              weightKg: userContext.weightKg,
-              bmi: userContext.bmi,
-              bmiCategory: userContext.bmiCategory,
-              goalTitle: userContext.goalTitle,
-              dietLabel: userContext.dietLabel,
-              regionalCuisine: userContext.regionalCuisine,
-              medicalConditions: userContext.medicalConditions,
-              dailyCalorieTarget: userContext.dailyCalorieTarget,
-              macroGrams: userContext.macroGrams,
-              labReport: userContext.labReport || userContext.clinicalBiomarkers || userContext.bloodReport || null,
-              hba1c: userContext.hba1c || userContext.labReport?.hba1c || null,
-              fastingSugar: userContext.fastingSugar || userContext.labReport?.fastingGlucose || null,
-              lipidPanel: userContext.lipidPanel || userContext.labReport?.lipidPanel || null,
-            }
+            name: userContext.fullName || userContext.name,
+            age: userContext.age,
+            gender: userContext.gender,
+            heightCm: userContext.heightCm,
+            weightKg: userContext.weightKg,
+            bmi: userContext.bmi,
+            bmiCategory: userContext.bmiCategory,
+            goalTitle: userContext.goalTitle,
+            dietLabel: userContext.dietLabel,
+            regionalCuisine: userContext.regionalCuisine,
+            medicalConditions: userContext.medicalConditions,
+            dailyCalorieTarget: userContext.dailyCalorieTarget,
+            macroGrams: userContext.macroGrams,
+            labReport: userContext.labReport || userContext.clinicalBiomarkers || userContext.bloodReport || null,
+            hba1c: userContext.hba1c || userContext.labReport?.hba1c || null,
+            fastingSugar: userContext.fastingSugar || userContext.labReport?.fastingGlucose || null,
+            lipidPanel: userContext.lipidPanel || userContext.labReport?.lipidPanel || null,
+          }
           : null,
         recentMeals: formattedMeals,
         conversationHistory: conversationHistory
@@ -221,9 +233,9 @@ export async function analyzeFoodPhoto(base64Image, userContext = null) {
           image: base64Image,
           userContext: userContext
             ? {
-                dietLabel: userContext.dietLabel,
-                regionalCuisine: userContext.regionalCuisine,
-              }
+              dietLabel: userContext.dietLabel,
+              regionalCuisine: userContext.regionalCuisine,
+            }
             : null,
         }),
       },

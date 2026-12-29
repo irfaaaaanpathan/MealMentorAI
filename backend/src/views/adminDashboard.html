@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MealMentor AI — App Creator Admin Console</title>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #005c55;
+      --primary-light: #e6f4f1;
+      --primary-dark: #00433d;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --info: #2563eb;
+      --radius: 16px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .hidden { display: none !important; }
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px;
+      box-shadow: var(--shadow);
+    }
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    h1, h2, h3 { margin: 0; }
+    .login-card h1 { font-size: 24px; margin-bottom: 6px; }
+    .login-card p { color: var(--muted); font-size: 14px; margin: 0 0 22px; line-height: 1.5; }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(0, 92, 85, 0.12);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--surface-alt); }
+    .btn-danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    .err-msg {
+      color: var(--danger);
+      font-size: 13px;
+      margin-top: 10px;
+      font-weight: 600;
+    }
+    .ok-msg {
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 12px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .logo-pill {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 28px; font-weight: 800; color: var(--text); margin: 6px 0 2px; }
+    .kpi-sub { font-size: 12px; color: var(--primary); font-weight: 600; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 960px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: 17px; font-weight: 800; }
+    .card-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .form-row { margin-bottom: 14px; }
+    .cat-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cat-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .cat-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .preview-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .android-notif {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    }
+    .android-notif-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--primary);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .android-notif-title { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+    .android-notif-body { font-size: 13px; color: #334155; line-height: 1.45; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 9px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .pill-warn { background: #fef3c7; color: var(--warning); }
+    .pill-info { background: #dbeafe; color: var(--info); }
+    .pill-danger { background: #fee2e2; color: var(--danger); }
+    .search-input { max-width: 280px; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-badge">MealMentor AI • Owner Console</div>
+      <h1>App Creator Admin</h1>
+      <p>Sign in with your owner passcode to monitor users, logged meals, reports, daily trackers, and send live push notifications to Android devices and in-app feeds.</p>
+      <form id="loginForm">
+        <div class="form-row">
+          <label for="passcodeInput">Admin Passcode</label>
+          <input id="passcodeInput" type="password" placeholder="Enter owner passcode" required />
+        </div>
+        <button class="btn btn-primary" style="width: 100%;" type="submit">Unlock Dashboard</button>
+        <div id="loginError" class="err-msg hidden"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="dashboardView" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo-pill">MM</div>
+        <div>
+          <h2 style="font-size: 18px;">MealMentor AI — App Creator Dashboard</h2>
+          <div id="lastUpdated" style="font-size: 12px; color: var(--muted);">Loading Azure telemetry...</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="refreshBtn" class="btn btn-ghost">Refresh Data</button>
+        <button id="logoutBtn" class="btn btn-ghost">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section id="kpiGrid" class="kpi-grid"></section>
+
+      <section class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Send Push Notification</div>
+              <div class="card-sub">Triggers an Android system popup notification and persists inside the white in-app Notifications feed.</div>
+            </div>
+          </div>
+          <form id="pushForm">
+            <div class="form-row">
+              <label for="targetSelect">Target Audience</label>
+              <select id="targetSelect">
+                <option value="all">All Users (Broadcast)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Category</label>
+              <div class="cat-pills" id="categoryPills">
+                <button type="button" class="cat-pill active" data-cat="announcement">Announcement</button>
+                <button type="button" class="cat-pill" data-cat="health_tip">Health Tip</button>
+                <button type="button" class="cat-pill" data-cat="reminder">Reminder</button>
+                <button type="button" class="cat-pill" data-cat="alert">Alert</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="notifTitle">Notification Title</label>
+              <input id="notifTitle" type="text" maxlength="140" placeholder="e.g. Evening Hydration & Meal Check-in" required />
+            </div>
+            <div class="form-row">
+              <label for="notifBody">Notification Message</label>
+              <textarea id="notifBody" rows="3" placeholder="Write the message users will see in Android notifications and inside the app..." required></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit" id="sendPushBtn">Send Push Notification</button>
+            <div id="pushStatus"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Live Android & In-App Preview</div>
+              <div class="card-sub">Exact message card preview before pushing to users.</div>
+            </div>
+          </div>
+          <div class="preview-box">
+            <div style="font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 8px; text-transform: uppercase;">Android System Notification Shade</div>
+            <div class="android-notif">
+              <div class="android-notif-head">
+                <span>MealMentor AI • <span id="previewCat">Announcement</span></span>
+                <span>now</span>
+              </div>
+              <div class="android-notif-title" id="previewTitle">Evening Hydration & Meal Check-in</div>
+              <div class="android-notif-body" id="previewBody">Log dinner and check your hydration progress in MealMentor AI.</div>
+            </div>
+          </div>
+          <div style="font-size: 13px; color: var(--muted); line-height: 1.55;">
+            <strong>Delivery Pipeline:</strong><br/>
+            1. Stored immediately in Azure PostgreSQL (`notifications` table).<br/>
+            2. Android app checks & pops up a native high-priority Android notification on connected phones.<br/>
+            3. Remains archived inside the white in-app Notification popup on the Home screen.
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Live Azure App Data Explorer</div>
+            <div class="card-sub">Real-time view of profiles, food logs, biometric trackers, reports, and notification history.</div>
+          </div>
+          <input id="searchInput" class="search-input" type="search" placeholder="Search name, email, meal, title..." />
+        </div>
+
+        <div class="tabs" id="dataTabs">
+          <button class="tab-btn active" data-tab="users">Users (<span id="countUsers">0</span>)</button>
+          <button class="tab-btn" data-tab="meals">Logged Meals (<span id="countMeals">0</span>)</button>
+          <button class="tab-btn" data-tab="trackers">Daily Trackers (<span id="countTrackers">0</span>)</button>
+          <button class="tab-btn" data-tab="reports">Health Reports (<span id="countReports">0</span>)</button>
+          <button class="tab-btn" data-tab="notifications">Sent Notifications (<span id="countNotifications">0</span>)</button>
+        </div>
+
+        <div class="table-wrap" id="tableContainer"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const TOKEN_KEY = 'mm_admin_token';
+    let overviewData = null;
+    let activeTab = 'users';
+    let activeCategory = 'announcement';
+
+    const el = (id) => document.getElementById(id);
+
+    function esc(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fmtDate(d) {
+      if (!d) return '—';
+      try {
+        return new Date(d).toLocaleString();
+      } catch {
+        return String(d);
+      }
+    }
+
+    function showLogin(msg = '') {
+      el('loginView').classList.remove('hidden');
+      el('dashboardView').classList.add('hidden');
+      if (msg) {
+        el('loginError').textContent = msg;
+        el('loginError').classList.remove('hidden');
+      }
+    }
+
+    function showDashboard() {
+      el('loginView').classList.add('hidden');
+      el('dashboardView').classList.remove('hidden');
+      loadOverview();
+    }
+
+    async function apiFetch(url, options = {}) {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(options.headers || {}),
+        },
+      });
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem(TOKEN_KEY);
+        showLogin('Session expired. Please enter your passcode again.');
+        throw new Error('Unauthorized');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    async function loadOverview() {
+      try {
+        overviewData = await apiFetch('/api/admin/overview');
+        el('lastUpdated').textContent = 'Last synced from Azure PostgreSQL: ' + fmtDate(overviewData.generatedAt);
+        renderKpis();
+        populateUserDropdown();
+        renderTable();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderKpis() {
+      const k = overviewData.kpis || {};
+      const cards = [
+        { label: 'Total Users', val: k.totalUsers, sub: `${k.verifiedUsers} verified` },
+        { label: 'Active Users (7d)', val: k.activeUsers7d, sub: 'Logged meals recently' },
+        { label: 'Total Meals Logged', val: k.totalMeals, sub: `${k.mealsToday} logged today` },
+        { label: 'Health Reports', val: k.totalReports, sub: 'Azure Blob + AI parsed' },
+        { label: 'Tracker Entries', val: k.totalTrackers, sub: `${k.totalWaterLiters} L water logged` },
+        { label: 'Push Notifications', val: k.totalNotifications, sub: `${k.registeredPushDevices} push devices` },
+      ];
+      el('kpiGrid').innerHTML = cards
+        .map(
+          (c) => `
+        <div class="kpi-card">
+          <div class="kpi-label">${esc(c.label)}</div>
+          <div class="kpi-val">${esc(c.val ?? 0)}</div>
+          <div class="kpi-sub">${esc(c.sub)}</div>
+        </div>`
+        )
+        .join('');
+
+      el('countUsers').textContent = (overviewData.users || []).length;
+      el('countMeals').textContent = (overviewData.meals || []).length;
+      el('countTrackers').textContent = (overviewData.trackers || []).length;
+      el('countReports').textContent = (overviewData.reports || []).length;
+      el('countNotifications').textContent = (overviewData.notifications || []).length;
+    }
+
+    function populateUserDropdown() {
+      const sel = el('targetSelect');
+      const prev = sel.value;
+      const users = overviewData.users || [];
+      sel.innerHTML =
+        `<option value="all">All Users (Broadcast to ${users.length} users)</option>` +
+        users
+          .map(
+            (u) =>
+              `<option value="${esc(u.id)}">${esc(u.name || 'User')} (${esc(u.email)})</option>`
+          )
+          .join('');
+      if (prev) sel.value = prev;
+    }
+
+    function renderTable() {
+      if (!overviewData) return;
+      const q = (el('searchInput').value || '').trim().toLowerCase();
+      const match = (obj) => !q || JSON.stringify(obj).toLowerCase().includes(q);
+
+      if (activeTab === 'users') {
+        const rows = (overviewData.users || []).filter(match);
+        el('tableContainer').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Profile & Goal</th>
+                <th>Calories Target</th>
+                <th>Activity / Diet</th>
+                <th>Meals / Reports</th>
+                <th>Verified</th>
+                <th>Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (u) => `
+                <tr>
+                  <td><strong>${esc(u.name || '—')}</strong><br/><span style="color:var(--muted)">${esc(u.email)}</span></td>
+                  <td>${esc(u.age || '—')}y • ${esc(u.gender || '—')} • ${esc(u.height_cm || '—')}cm • ${esc(u.weight_kg || '—')}kg<br/><span class="pill">${esc(u.health_goal || 'General')}</span></td>
+                  <td><strong>${esc(u.daily_calorie_goal || 2000)} kcal</strong></td>
+                  <td>${esc(u.activity_level || '—')}<br/><span style="color:var(--muted)">${esc(u.dietary_preference || '—')}</span></td>
+                  <td>${esc(u.meal_count)} meals • ${esc(u.report_count)} reports</td>
+                  <td><span class="pill ${u.is_verified ? '' : 'pill-warn'}">${u.is_verified ? 'Verified' : 'Pending'}</span></td>
+                  <td>${esc(fmtDate(u.created_at))}</td>
+                </tr>`
+                )
+                .join('') || '<tr><td colspan="7">No matching users.</td></tr>'}
+            </tbody>
+          </table>`;
+      } else if (activeTab === 'meals') {
+        const rows = (overviewData.meals || []).filter(match);
+        el('tableContainer').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Meal</th>
+                <th>Type & Source</th>
+                <th>Calories</th>
+                <th>Macros (P/C/F)</th>
+                <th>Logged At</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (m) => `
+                <tr>
+                  <td><strong>${esc(m.user_name || 'User')}</strong><br/><span style="color:var(--muted)">${esc(m.user_email || '')}</span></td>
+                  <td><strong>${esc(m.meal_name)}</strong></td>
+                  <td><span class="pill">${esc(m.meal_type || 'snack')}</span> <span class="pill pill-info">${esc(m.source || 'manual')}</span></td>
+                  <td><strong>${esc(m.calories)} kcal</strong></td>
+                  <td>${esc(m.protein_g)}g / ${esc(m.carbs_g)}g / ${esc(m.fat_g)}g</td>
+                  <td>${esc(fmtDate(m.logged_at))}</td>
+                </tr>`
+                )
+                .join('') || '<tr><td colspan="6">No logged meals found.</td></tr>'}
+            </tbody>
+          </table>`;
+      } else if (activeTab === 'trackers') {
+        const rows = (overviewData.trackers || []).filter(match);
+        el('tableContainer').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>User</th>
+                <th>Steps</th>
+                <th>Sleep</th>
+                <th>Water</th>
+                <th>Weight / Glucose</th>
+                <th>Mood</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (t) => `
+                <tr>
+                  <td><strong>${esc(String(t.date || '').slice(0, 10))}</strong></td>
+                  <td><strong>${esc(t.user_name || 'User')}</strong><br/><span style="color:var(--muted)">${esc(t.user_email || '')}</span></td>
+                  <td>${esc(t.steps ?? 0)}</td>
+                  <td>${esc(t.sleep_hours ?? 0)} hrs</td>
+                  <td>${esc(t.water_glasses ?? 0)} glasses</td>
+                  <td>${esc(t.weight_kg ?? '—')} kg / ${esc(t.glucose_mg_dl ?? '—')} mg/dL</td>
+                  <td><span class="pill">${esc(t.mood || '—')}</span></td>
+                </tr>`
+                )
+                .join('') || '<tr><td colspan="7">No tracker records found.</td></tr>'}
+            </tbody>
+          </table>`;
+      } else if (activeTab === 'reports') {
+        const rows = (overviewData.reports || []).filter(match);
+        el('tableContainer').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Report</th>
+                <th>Status</th>
+                <th>AI Summary</th>
+                <th>Uploaded</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (r) => `
+                <tr>
+                  <td><strong>${esc(r.user_name || 'User')}</strong><br/><span style="color:var(--muted)">${esc(r.user_email || '')}</span></td>
+                  <td><strong>${esc(r.report_name || 'Health Report')}</strong></td>
+                  <td><span class="pill">${esc(r.status || 'completed')}</span></td>
+                  <td style="max-width:420px">${esc((r.summary || '—').slice(0, 180))}</td>
+                  <td>${esc(fmtDate(r.uploaded_at))}</td>
+                </tr>`
+                )
+                .join('') || '<tr><td colspan="5">No uploaded health reports found.</td></tr>'}
+            </tbody>
+          </table>`;
+      } else if (activeTab === 'notifications') {
+        const rows = (overviewData.notifications || []).filter(match);
+        el('tableContainer').innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Title & Message</th>
+                <th>Audience</th>
+                <th>Category</th>
+                <th>Reads</th>
+                <th>Sent At</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (n) => `
+                <tr>
+                  <td><strong>${esc(n.title)}</strong><br/><span style="color:var(--muted)">${esc(n.body)}</span></td>
+                  <td>${n.target_user_id ? `<strong>${esc(n.target_user_name || 'Specific User')}</strong><br/><span style="color:var(--muted)">${esc(n.target_user_email || '')}</span>` : '<span class="pill">All Users</span>'}</td>
+                  <td><span class="pill pill-info">${esc(n.category)}</span></td>
+                  <td>${esc(n.read_count || 0)}</td>
+                  <td>${esc(fmtDate(n.created_at))}</td>
+                  <td><button class="btn btn-danger" onclick="deleteNotif('${esc(n.id)}')">Delete</button></td>
+                </tr>`
+                )
+                .join('') || '<tr><td colspan="6">No push notifications sent yet.</td></tr>'}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    window.deleteNotif = async (id) => {
+      try {
+        await apiFetch(`/api/admin/notifications/${id}`, { method: 'DELETE' });
+        await loadOverview();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    el('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      el('loginError').classList.add('hidden');
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: el('passcodeInput').value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Login failed');
+        localStorage.setItem(TOKEN_KEY, data.token);
+        showDashboard();
+      } catch (err) {
+        el('loginError').textContent = err.message;
+        el('loginError').classList.remove('hidden');
+      }
+    });
+
+    el('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem(TOKEN_KEY);
+      showLogin();
+    });
+
+    el('refreshBtn').addEventListener('click', loadOverview);
+    el('searchInput').addEventListener('input', renderTable);
+
+    el('dataTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab-btn');
+      if (!btn) return;
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeTab = btn.dataset.tab;
+      renderTable();
+    });
+
+    el('categoryPills').addEventListener('click', (e) => {
+      const btn = e.target.closest('.cat-pill');
+      if (!btn) return;
+      document.querySelectorAll('.cat-pill').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeCategory = btn.dataset.cat;
+      el('previewCat').textContent = btn.textContent;
+    });
+
+    el('notifTitle').addEventListener('input', () => {
+      el('previewTitle').textContent = el('notifTitle').value || 'Evening Hydration & Meal Check-in';
+    });
+    el('notifBody').addEventListener('input', () => {
+      el('previewBody').textContent =
+        el('notifBody').value || 'Log dinner and check your hydration progress in MealMentor AI.';
+    });
+
+    el('pushForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = el('sendPushBtn');
+      const status = el('pushStatus');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      status.innerHTML = '';
+      try {
+        const res = await apiFetch('/api/admin/notifications', {
+          method: 'POST',
+          body: JSON.stringify({
+            targetUserId: el('targetSelect').value,
+            category: activeCategory,
+            title: el('notifTitle').value,
+            body: el('notifBody').value,
+          }),
+        });
+        status.innerHTML = `<div class="ok-msg">Notification pushed! Queued for Android & in-app feed (ID: ${esc(res.notification.id.slice(0, 8))}...).</div>`;
+        el('notifTitle').value = '';
+        el('notifBody').value = '';
+        await loadOverview();
+      } catch (err) {
+        status.innerHTML = `<div class="err-msg">${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Push Notification';
+      }
+    });
+
+    if (localStorage.getItem(TOKEN_KEY)) {
+      showDashboard();
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>

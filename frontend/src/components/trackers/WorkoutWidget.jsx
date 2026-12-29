@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'reac
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 
 export default function WorkoutWidget({
   minutes = 30,
@@ -15,6 +16,7 @@ export default function WorkoutWidget({
   const [inputMinutes, setInputMinutes] = useState('30');
   const [inputType, setInputType] = useState('Strength & Cardio');
   const [inputCalories, setInputCalories] = useState('180');
+  const { keyboardHeight } = useKeyboardHeight();
 
   const progress = Math.min(1, minutes / Math.max(1, targetMinutes));
 
@@ -79,7 +81,7 @@ export default function WorkoutWidget({
 
       {/* Log Workout Modal */}
       <Modal visible={modalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null]}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Log Daily Workout</Text>
             <Text style={styles.modalSub}>Record your activity and active calorie burn</Text>

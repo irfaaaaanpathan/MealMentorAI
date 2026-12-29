@@ -9,10 +9,15 @@ import com.facebook.react.uimanager.ViewManager
 
 class WidgetBridgePackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
-        return listOf(WidgetBridgeModule(reactContext))
+        return listOf(
+            WidgetBridgeModule(reactContext),
+            HealthConnectModule(reactContext),
+            NotificationBridgeModule(reactContext)
+        )
     }
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<View, ReactShadowNode<*>>> {
         return emptyList()
     }
 }
+
