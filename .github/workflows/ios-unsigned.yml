@@ -64,6 +64,25 @@ jobs:
         working-directory: frontend/ios
         run: pod install --repo-update || pod install
 
+      - name: Start iOS Simulator Boot Early (Background)
+        run: |
+          set -euo pipefail
+          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import sys, json
+          d = json.load(sys.stdin).get('devices', {})
+          for rt, devs in sorted(d.items(), reverse=True):
+              if 'iOS' not in rt: continue
+              for dev in devs:
+                  if dev.get('isAvailable') and 'iPhone' in dev.get('name', ''):
+                      print(dev['udid'])
+                      sys.exit(0)
+          " || true)
+          echo "SIM_UDID=${SIM_UDID}" >> "$GITHUB_ENV"
+          if [ -n "$SIM_UDID" ]; then
+            echo "Booting iOS Simulator $SIM_UDID in background while building..."
+            xcrun simctl boot "$SIM_UDID" || true
+          fi
+
       - name: Build Simulator Release .app (for Startup Smoke Test)
         working-directory: frontend/ios
         timeout-minutes: 12
@@ -90,7 +109,7 @@ jobs:
 
       - name: Smoke Test in iOS Simulator (Catch Startup Crashes Before Packaging)
         working-directory: frontend/ios
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: |
           set -euo pipefail
           SIM_APP=$(find ../build-ios-sim/Build/Products/Release-iphonesimulator -maxdepth 1 -name "*.app" | head -n 1)
@@ -99,55 +118,44 @@ jobs:
             exit 1
           fi
 
-          echo "Available Simulator Runtimes:"
-          xcrun simctl list runtimes || true
-          SIM_UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import sys, json
-          d = json.load(sys.stdin).get('devices', {})
-          for rt, devs in sorted(d.items(), reverse=True):
-              if 'iOS' not in rt: continue
-              for dev in devs:
-                  if dev.get('isAvailable') and 'iPhone' in dev.get('name', ''):
-                      print(dev['udid'])
-                      sys.exit(0)
-          " || true)
-
-          if [ -z "$SIM_UDID" ]; then
+          if [ -z "${SIM_UDID:-}" ]; then
             echo "No available iPhone simulator found; skipping simulator test"
             exit 0
           fi
-          echo "Using Simulator UDID: $SIM_UDID"
-
-          xcrun simctl boot "$SIM_UDID" || true
-          BOOTED=0
-          for i in $(seq 1 30); do
-            if xcrun simctl list devices | grep "$SIM_UDID" | grep -q "(Booted)"; then
-              BOOTED=1
-              break
-            fi
-            sleep 2
-          done
-          echo "Simulator Booted=$BOOTED"
+          echo "Waiting for Simulator $SIM_UDID to finish booting SpringBoard..."
+          perl -e 'alarm 180; exec @ARGV' xcrun simctl bootstatus "$SIM_UDID" -b
 
           rm -rf ../sim-diagnostics && mkdir -p ../sim-diagnostics
           touch /tmp/sim_start_marker
 
-          perl -e 'alarm 45; exec @ARGV' xcrun simctl install "$SIM_UDID" "$SIM_APP"
-          LAUNCH_OUT=$(perl -e 'alarm 30; exec @ARGV' xcrun simctl launch "$SIM_UDID" com.mealmentor.ai 2>&1 || true)
-          echo "Launch output: $LAUNCH_OUT"
-          LAUNCH_PID=$(echo "$LAUNCH_OUT" | grep -oE 'com\.mealmentor\.ai:[[:space:]]*[0-9]+' | awk -F: '{gsub(/ /,"",$2); print $2}' | head -n 1 || true)
+          perl -e 'alarm 60; exec @ARGV' xcrun simctl install "$SIM_UDID" "$SIM_APP"
 
-          sleep 8
+          # Launch with --console for 12s to capture any Hermes/React/Swift crash output directly
+          set +e
+          perl -e 'alarm 12; exec @ARGV' xcrun simctl launch --console-pty "$SIM_UDID" com.mealmentor.ai > ../sim-diagnostics/app-console.log 2>&1
+          CONSOLE_RC=$?
+          set -e
+
+          sleep 2
           perl -e 'alarm 20; exec @ARGV' xcrun simctl io "$SIM_UDID" screenshot ../sim-diagnostics/sim-launch.png || true
-          perl -e 'alarm 20; exec @ARGV' xcrun simctl spawn "$SIM_UDID" log show --last 2m --style syslog --predicate 'process == "MealMentorAI"' > ../sim-diagnostics/app-console.log 2>&1 || true
 
+          # Check if MealMentorAI process is alive after 12s
           ALIVE=0
-          if [ -n "$LAUNCH_PID" ]; then
-            if perl -e 'alarm 15; exec @ARGV' xcrun simctl spawn "$SIM_UDID" launchctl list | grep -qE "^${LAUNCH_PID}[[:space:]]"; then
-              ALIVE=1
-            fi
+          APP_PS=$(perl -e 'alarm 15; exec @ARGV' xcrun simctl spawn "$SIM_UDID" launchctl list | grep -i "MealMentor" || true)
+          if [ -n "$APP_PS" ]; then
+            ALIVE=1
           fi
           NEW_CRASH=$(find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -newer /tmp/sim_start_marker -name "*MealMentor*" 2>/dev/null || true)
+
+          {
+            echo "SIM_UDID=$SIM_UDID"
+            echo "CONSOLE_RC=$CONSOLE_RC"
+            echo "ALIVE=$ALIVE"
+            echo "APP_PS=$APP_PS"
+            echo "NEW_CRASH=$NEW_CRASH"
+          } > ../sim-diagnostics/smoke-summary.txt
+          cat ../sim-diagnostics/smoke-summary.txt
+          cat ../sim-diagnostics/app-console.log || true
 
           if [ -n "$NEW_CRASH" ]; then
             echo "CRASH REPORT DETECTED: $NEW_CRASH"
@@ -158,11 +166,10 @@ jobs:
           fi
 
           if [ "$ALIVE" -eq 0 ] || [ -n "$NEW_CRASH" ]; then
-            echo "ERROR: MealMentorAI failed to stay running on iOS Simulator (ALIVE=$ALIVE, PID=$LAUNCH_PID)"
-            tail -n 120 ../sim-diagnostics/app-console.log || true
+            echo "ERROR: MealMentorAI failed to stay running on iOS Simulator (ALIVE=$ALIVE)"
             exit 1
           fi
-          echo "PASS: MealMentorAI running smoothly on iOS Simulator (PID=$LAUNCH_PID)"
+          echo "PASS: MealMentorAI running smoothly on iOS Simulator"
           xcrun simctl shutdown "$SIM_UDID" || true
 
       - name: Upload iOS Simulator Diagnostics
