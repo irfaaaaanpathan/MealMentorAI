@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import GlassSurface from './GlassSurface';
 import { useTheme } from '../context/ThemeContext';
+import { colors as baseColors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 export default function MealCard({
@@ -50,6 +51,8 @@ export default function MealCard({
     </TouchableOpacity>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   card: {

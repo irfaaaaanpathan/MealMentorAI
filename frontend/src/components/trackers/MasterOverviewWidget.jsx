@@ -135,6 +135,8 @@ export default function MasterOverviewWidget({
   );
 }
 
+const colors = baseColors;
+
 const styles = StyleSheet.create({
   cardContainer: {
     backgroundColor: '#FFFFFF',

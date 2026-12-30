@@ -69,6 +69,8 @@ export default function TopAppBar({
   );
 }
 
+const colors = baseColors;
+
 const styles = StyleSheet.create({
   headerContainer: {
     backgroundColor: '#FFFFFF',

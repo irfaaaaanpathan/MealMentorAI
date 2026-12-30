@@ -61,6 +61,8 @@ export default function AiInsightCard({
   );
 }
 
+const colors = baseColors;
+
 const styles = StyleSheet.create({
   card: {
     backgroundColor: '#F0FDF4',

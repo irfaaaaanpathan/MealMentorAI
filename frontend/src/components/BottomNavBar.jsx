@@ -86,6 +86,8 @@ export default function BottomNavBar({ activeTab, onSelectTab }) {
   );
 }
 
+const colors = baseColors;
+
 const styles = StyleSheet.create({
   navContainer: {
     backgroundColor: 'rgba(255, 255, 255, 0.98)',
