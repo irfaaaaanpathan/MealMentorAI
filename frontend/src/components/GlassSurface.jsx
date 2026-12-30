@@ -1,7 +1,17 @@
 import React from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
 import { useTheme } from '../context/ThemeContext';
+
+let cachedBlurView;
+function getBlurView() {
+  if (cachedBlurView !== undefined) return cachedBlurView;
+  try {
+    cachedBlurView = require('expo-blur').BlurView || null;
+  } catch {
+    cachedBlurView = null;
+  }
+  return cachedBlurView;
+}
 
 let cachedGlassMod;
 function getGlassModule() {
@@ -101,6 +111,8 @@ export default function GlassSurface({
     }
   }
 
+  const BlurView = getBlurView();
+
   return (
     <View
       style={[
@@ -112,12 +124,14 @@ export default function GlassSurface({
         style,
       ]}
     >
-      <BlurView
-        intensity={blurIntensity}
-        tint="light"
-        blurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined}
-        style={StyleSheet.absoluteFill}
-      />
+      {BlurView ? (
+        <BlurView
+          intensity={blurIntensity}
+          tint="light"
+          blurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       <View
         pointerEvents="none"
         style={[

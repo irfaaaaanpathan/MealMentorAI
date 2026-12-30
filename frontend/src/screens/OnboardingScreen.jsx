@@ -1724,7 +1724,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   largeNumberInput: {
-    ...typography.metricXl,
+    ...typography.headlineLg,
     fontSize: 48,
     fontWeight: '900',
     color: '#1C1B1B',
@@ -2038,7 +2038,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   heroTargetNumber: {
-    ...typography.metricXl,
+    ...typography.headlineLg,
     fontSize: 38,
     color: colors.primary,
     fontWeight: '900',
