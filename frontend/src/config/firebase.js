@@ -20,7 +20,7 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 // Initialize Auth with multiplatform persistence (AsyncStorage for Android/iOS, local for Web)
 let auth;
 try {
-  if (Platform.OS === 'web') {
+  if (Platform.OS === 'web' || typeof getReactNativePersistence !== 'function') {
     auth = getAuth(app);
   } else {
     auth = initializeAuth(app, {

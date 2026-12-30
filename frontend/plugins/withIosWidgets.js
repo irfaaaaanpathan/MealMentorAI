@@ -1,4 +1,5 @@
 const {
+  withInfoPlist,
   withEntitlementsPlist,
   withXcodeProject,
   withDangerousMod,
@@ -30,6 +31,19 @@ const withIosWidgets = (config) => {
   const widgetBundleId = `${mainBundleId}.widgets`;
   const appVersion = config?.version || '1.1.4';
 
+  // 0. Fix Expo SDK 58 SceneDelegate class lookup mismatch:
+  // Expo template's SceneDelegate.swift uses `@objc(SceneDelegate)`, which registers
+  // the Objective-C runtime class as `"SceneDelegate"` (without `$(PRODUCT_MODULE_NAME).`).
+  // When Info.plist had `$(PRODUCT_MODULE_NAME).SceneDelegate`, UIKit got nil -> blank white screen.
+  config = withInfoPlist(config, (modConfig) => {
+    const manifest = modConfig.modResults.UIApplicationSceneManifest;
+    const configs = manifest?.UISceneConfigurations?.UIWindowSceneSessionRoleApplication;
+    if (Array.isArray(configs) && configs.length > 0) {
+      configs[0].UISceneDelegateClassName = 'SceneDelegate';
+    }
+    return modConfig;
+  });
+
   // 1. Add App Group entitlement to main iOS app
   config = withEntitlementsPlist(config, (modConfig) => {
     const groups = modConfig.modResults['com.apple.security.application-groups'] || [];
@@ -57,6 +71,27 @@ const withIosWidgets = (config) => {
         if (fs.existsSync(src)) {
           fs.copyFileSync(src, path.join(mainAppDir, file));
         }
+      }
+
+      // Ensure SceneDelegate.swift cleanly exposes @objc(SceneDelegate) & makes window key/visible
+      const sceneDelegatePath = path.join(mainAppDir, 'SceneDelegate.swift');
+      if (fs.existsSync(sceneDelegatePath)) {
+        const sceneSwift = `internal import Expo
+import UIKit
+
+@objc(SceneDelegate)
+class SceneDelegate: ExpoAppSceneDelegate {
+  override func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+  ) {
+    super.scene(scene, willConnectTo: session, options: connectionOptions)
+    window?.makeKeyAndVisible()
+  }
+}
+`;
+        fs.writeFileSync(sceneDelegatePath, sceneSwift, 'utf8');
       }
 
       // Copy WidgetKit Extension source & Info.plist

@@ -324,6 +324,10 @@ export default function AppNavigator() {
 
   // Subscribe to Firebase Auth state on mount
   useEffect(() => {
+    const fallbackTimer = setTimeout(() => {
+      setIsAuthLoading(false);
+    }, 4500);
+
     checkRedirectResult()
       .then((res) => {
         if (res && res.success && res.user) {
@@ -336,6 +340,7 @@ export default function AppNavigator() {
       .catch(() => { });
 
     const unsubscribe = subscribeToAuthChanges((user) => {
+      clearTimeout(fallbackTimer);
       if (user) {
         setCurrentUser(user);
         if (!awaitingOtpRef.current) {
@@ -352,7 +357,10 @@ export default function AppNavigator() {
       setIsAuthLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      clearTimeout(fallbackTimer);
+      unsubscribe();
+    };
   }, []);
 
   // Hydrate profile, meals, water, and trackers from Azure PostgreSQL + Firestore for the active user profile
