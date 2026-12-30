@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, StatusBar, Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
@@ -61,7 +61,7 @@ export default function TopAppBar({
 const styles = StyleSheet.create({
   headerContainer: {
     backgroundColor: '#FFFFFF',
-    paddingTop: (StatusBar.currentHeight || 24) + 8,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 8 : 8,
     paddingBottom: 12,
     paddingHorizontal: 16,
     borderBottomWidth: 0,

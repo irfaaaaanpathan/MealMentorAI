@@ -1,6 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 
-const { WidgetBridge } = NativeModules;
+const WidgetBridge = Platform.OS === 'android' ? NativeModules.WidgetBridge : null;
 
 /**
  * Synchronize daily health stats and calorie counters with Android Home Screen Widgets

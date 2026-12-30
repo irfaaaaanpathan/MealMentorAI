@@ -14,7 +14,7 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
 } from 'firebase/auth';
-import { Platform, NativeModules } from 'react-native';
+import { Platform } from 'react-native';
 import { auth, webClientId, androidClientId, iosClientId } from '../config/firebase';
 import { AZURE_BACKEND_URL } from './aiService';
 

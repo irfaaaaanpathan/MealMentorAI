@@ -73,7 +73,7 @@ export async function markAllNotificationsRead(uid, userObj = null) {
  * Trigger a real Android system notification popup once per new unread notification ID.
  */
 export async function triggerNativePopupIfNew(uid, notifications = []) {
-  if (!uid || !Array.isArray(notifications) || notifications.length === 0) return;
+  if (Platform.OS !== 'android' || !uid || !Array.isArray(notifications) || notifications.length === 0) return;
 
   try {
     const raw = await AsyncStorage.getItem(SEEN_NOTIFS_KEY(uid));
@@ -82,9 +82,9 @@ export async function triggerNativePopupIfNew(uid, notifications = []) {
 
     if (unreadNew.length === 0) return;
 
-    const bridge = Platform.OS === 'android' ? NativeModules.NotificationBridge : null;
+    const bridge = NativeModules.NotificationBridge;
     for (const n of unreadNew) {
-      if (bridge && typeof bridge.showNotification === 'function') {
+      if (Platform.OS === 'android' && bridge && typeof bridge.showNotification === 'function') {
         await bridge.showNotification(
           String(n.id),
           String(n.title || 'MealMentor AI'),

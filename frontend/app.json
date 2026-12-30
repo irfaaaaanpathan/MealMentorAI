@@ -45,7 +45,8 @@
         "NSCameraUsageDescription": "MealMentor AI needs camera access to analyze meal nutrition from photos.",
         "NSPhotoLibraryUsageDescription": "MealMentor AI needs photo library access to upload meal photos and medical lab reports.",
         "NSPhotoLibraryAddUsageDescription": "MealMentor AI needs photo library access to save diet charts and nutrition summaries.",
-        "NSMicrophoneUsageDescription": "MealMentor AI uses microphone access for food voice logging."
+        "NSMicrophoneUsageDescription": "MealMentor AI uses microphone access for food voice logging.",
+        "NSMotionUsageDescription": "MealMentor AI uses motion sensors to sync your daily walking steps on iOS."
       }
     },
     "web": {

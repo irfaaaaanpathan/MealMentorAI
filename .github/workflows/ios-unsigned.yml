@@ -1,0 +1,84 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios-unsigned:
+    runs-on: macos-26
+    env:
+      CI: "1"
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Expo Prebuild (iOS)
+        working-directory: frontend
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods dependencies
+        working-directory: frontend/ios
+        run: pod install --repo-update || pod install
+
+      - name: Build Unsigned Release .app via xcodebuild
+        working-directory: frontend/ios
+        run: |
+          set -euo pipefail
+          export NODE_BINARY="$(command -v node)"
+          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "Error: No .xcworkspace found in frontend/ios"
+            exit 1
+          fi
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Building workspace=$WORKSPACE scheme=$SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ../build-ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            build
+
+      - name: Package .app into MealMentor-unsigned.ipa
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find frontend/build-ios/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: Built .app bundle not found in frontend/build-ios/Build/Products/Release-iphoneos"
+            exit 1
+          fi
+          echo "Packaging $APP_PATH into MealMentor-unsigned.ipa"
+          rm -rf ipa-staging MealMentor-unsigned.ipa
+          mkdir -p ipa-staging/Payload
+          cp -R "$APP_PATH" ipa-staging/Payload/
+          (cd ipa-staging && zip -r -y "../MealMentor-unsigned.ipa" Payload)
+          ls -lh MealMentor-unsigned.ipa
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MealMentor-unsigned-ipa
+          path: MealMentor-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

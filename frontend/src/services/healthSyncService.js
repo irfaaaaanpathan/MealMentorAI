@@ -1,7 +1,7 @@
 import { Platform, Linking, Alert, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const { HealthConnectBridge } = NativeModules;
+const HealthConnectBridge = Platform.OS === 'android' ? NativeModules.HealthConnectBridge : null;
 let PedometerModule = null;
 
 // Dynamically import expo-sensors Pedometer safely
@@ -128,8 +128,8 @@ export async function connectPlatformHealthApp() {
     // 1. Request hardware activity/step sensor permission first
     await requestHealthPermissions();
 
-    // 2. Use native HealthConnectBridge if compiled into the APK
-    if (HealthConnectBridge) {
+    // 2. Use native HealthConnectBridge only on Android when compiled into the APK
+    if (Platform.OS === 'android' && HealthConnectBridge) {
       try {
         const avail = await HealthConnectBridge.getAvailability();
         detectedApps = avail?.installedApps || [];
@@ -206,7 +206,7 @@ export async function connectPlatformHealthApp() {
             text: 'Open Health Connect',
             onPress: async () => {
               try {
-                if (HealthConnectBridge?.openHealthApp) {
+                if (Platform.OS === 'android' && HealthConnectBridge?.openHealthApp) {
                   await HealthConnectBridge.openHealthApp();
                 } else {
                   await Linking.openURL(
