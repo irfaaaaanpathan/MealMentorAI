@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Download MealMentor AI — Android &amp; iOS</title>
+  <style>
+    :root {
+      --bg: radial-gradient(circle at 12% 15%, #ccfbe8 0%, transparent 45%),
+            radial-gradient(circle at 88% 20%, #dbeafe 0%, transparent 42%),
+            linear-gradient(155deg, #f3fbf8 0%, #eff8ff 55%, #f8fafc 100%);
+      --card: rgba(255, 255, 255, 0.84);
+      --border: rgba(255, 255, 255, 0.95);
+      --stroke: rgba(15, 23, 42, 0.08);
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #005c55;
+      --emerald: #059669;
+      --emerald-dark: #047857;
+      --sky: #0284c7;
+      --sky-dark: #0369a1;
+      --mint: #d1fae5;
+      --shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 28px 18px 44px;
+      flex: 1;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 26px;
+    }
+    .logo-badge {
+      width: 68px;
+      height: 68px;
+      border-radius: 22px;
+      margin: 0 auto 14px;
+      background: linear-gradient(135deg, #005c55, #10b981);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      box-shadow: 0 12px 26px rgba(0, 92, 85, 0.25);
+    }
+    .device-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--mint);
+      color: var(--primary);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+      letter-spacing: -0.6px;
+      color: var(--text);
+    }
+    .tagline {
+      margin: 0 auto;
+      max-width: 560px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+    .feature-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .f-pill {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid var(--stroke);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 22px;
+    }
+    @media (max-width: 720px) {
+      .cards { grid-template-columns: 1fr; }
+      h1 { font-size: 26px; }
+    }
+    .card {
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 26px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card.recommended {
+      border: 2px solid var(--primary);
+      box-shadow: 0 20px 44px rgba(0, 92, 85, 0.15);
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .plat-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .plat-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+    }
+    .plat-name {
+      font-size: 20px;
+      font-weight: 800;
+      margin: 0;
+    }
+    .plat-req {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .rec-badge {
+      display: none;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--mint);
+      color: var(--primary);
+    }
+    .card.recommended .rec-badge { display: inline-flex; }
+    .file-meta {
+      display: flex;
+      gap: 10px;
+      margin: 10px 0 18px;
+      flex-wrap: wrap;
+    }
+    .meta-tag {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--stroke);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .dl-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 16px;
+      border: none;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    .dl-btn:active { transform: scale(0.985); }
+    .dl-btn.disabled { opacity: 0.55; pointer-events: none; }
+    .dl-android { background: linear-gradient(135deg, var(--emerald), #10b981); }
+    .dl-android:hover { background: linear-gradient(135deg, var(--emerald-dark), var(--emerald)); }
+    .dl-ios { background: linear-gradient(135deg, var(--sky), #38bdf8); }
+    .dl-ios:hover { background: linear-gradient(135deg, var(--sky-dark), var(--sky)); }
+    details {
+      margin-top: 14px;
+      background: rgba(255, 255, 255, 0.6);
+      border: 1px solid var(--stroke);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+      outline: none;
+    }
+    details ol {
+      margin: 8px 0 2px;
+      padding-left: 18px;
+      line-height: 1.55;
+    }
+    .share-bar {
+      margin-top: 22px;
+      backdrop-filter: blur(18px);
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .qr-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .qr-wrap img {
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      background: #fff;
+      padding: 4px;
+      border: 1px solid var(--stroke);
+    }
+    .copy-btn {
+      background: #fff;
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #f8fafc; }
+    footer {
+      text-align: center;
+      padding: 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="logo-badge">MM</div>
+      <div class="device-pill" id="deviceBanner">Choose your platform to download</div>
+      <h1>Get MealMentor AI</h1>
+      <p class="tagline">
+        Scan meals in seconds, track calories &amp; Indian plate nutrition, sync daily steps &amp; hydration, and stay on top of your health goals.
+      </p>
+      <div class="feature-pills">
+        <span class="f-pill">Food Vision AI</span>
+        <span class="f-pill">AI Dietitian Chat</span>
+        <span class="f-pill">Home Screen Widgets</span>
+        <span class="f-pill">Health Sync</span>
+      </div>
+    </section>
+
+    <section class="cards" id="cardsGrid">
+      <!-- Android Card -->
+      <article class="card" id="androidCard">
+        <div>
+          <div class="card-top">
+            <div class="plat-left">
+              <div class="plat-icon" style="background: linear-gradient(135deg, #059669, #10b981);">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67c-.19-.28-.54-.37-.83-.22-.3.16-.42.54-.26.85l1.84 3.18C3.83 10.97 2.13 13.73 2 17h20c-.13-3.27-1.83-6.03-4.4-7.52zM8.5 14a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm7 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="plat-name">Android</h2>
+                <div class="plat-req">Android 9.0 &amp; above (.apk)</div>
+              </div>
+            </div>
+            <span class="rec-badge">Your Device</span>
+          </div>
+
+          <div class="file-meta">
+            <span class="meta-tag" id="androidSize">Checking size...</span>
+            <span class="meta-tag" id="androidDate">Latest version</span>
+          </div>
+        </div>
+
+        <div>
+          <a class="dl-btn dl-android disabled" id="androidBtn" href="#">
+            Loading Android Download...
+          </a>
+
+          <details>
+            <summary>How to install on Android</summary>
+            <ol>
+              <li>Tap <strong>Download for Android</strong> above.</li>
+              <li>Open the downloaded <code>MealMentor-android.apk</code> file from your notifications or Downloads folder.</li>
+              <li>If prompted, allow your browser to install apps, then tap <strong>Install</strong>.</li>
+            </ol>
+          </details>
+        </div>
+      </article>
+
+      <!-- iOS Card -->
+      <article class="card" id="iosCard">
+        <div>
+          <div class="card-top">
+            <div class="plat-left">
+              <div class="plat-icon" style="background: linear-gradient(135deg, #0284c7, #38bdf8);">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="plat-name">iPhone / iPad</h2>
+                <div class="plat-req">iOS 16.4 &amp; above (.ipa)</div>
+              </div>
+            </div>
+            <span class="rec-badge">Your Device</span>
+          </div>
+
+          <div class="file-meta">
+            <span class="meta-tag" id="iosSize">Checking size...</span>
+            <span class="meta-tag" id="iosDate">Latest version</span>
+          </div>
+        </div>
+
+        <div>
+          <a class="dl-btn dl-ios disabled" id="iosBtn" href="#">
+            Loading iOS Download...
+          </a>
+
+          <details>
+            <summary>How to install on iPhone</summary>
+            <ol>
+              <li>Tap <strong>Download for iOS</strong> in Safari and save <code>MealMentor-unsigned.ipa</code> to your <strong>Files</strong> app.</li>
+              <li>Install using <strong>SideStore</strong> (turn WireGuard VPN ON → open SideStore → My Apps → <code>+</code> → choose IPA) or <strong>iloader / AltStore / Sideloadly</strong> on PC/Mac.</li>
+              <li>Go to <strong>Settings → General → VPN &amp; Device Management</strong> and tap <strong>Trust</strong>.</li>
+            </ol>
+          </details>
+        </div>
+      </article>
+    </section>
+
+    <section class="share-bar">
+      <div class="qr-wrap">
+        <img id="qrImg" alt="Scan to open on phone" />
+        <div>
+          <div style="font-weight:800;font-size:14px;">Open on your phone</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Scan this QR code or share the download link with friends &amp; testers.</div>
+        </div>
+      </div>
+      <button class="copy-btn" id="copyBtn" onclick="copyShareUrl()">Copy Share Link</button>
+    </section>
+  </main>
+
+  <footer>MealMentor AI • Clinical Nutrition &amp; Metabolic Health</footer>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+
+    function fmtDate(d) {
+      if (!d) return 'Latest version';
+      try {
+        return 'Updated ' + new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      } catch {
+        return 'Latest version';
+      }
+    }
+
+    function detectPlatform() {
+      const ua = navigator.userAgent || '';
+      const grid = el('cardsGrid');
+      const androidCard = el('androidCard');
+      const iosCard = el('iosCard');
+
+      if (/iPhone|iPad|iPod/i.test(ua)) {
+        el('deviceBanner').textContent = 'iPhone / iPad detected — Ready for iOS';
+        iosCard.classList.add('recommended');
+        grid.insertBefore(iosCard, androidCard);
+      } else if (/Android/i.test(ua)) {
+        el('deviceBanner').textContent = 'Android phone detected — Ready for 1-tap APK';
+        androidCard.classList.add('recommended');
+      } else {
+        el('deviceBanner').textContent = 'Choose Android or iOS to download';
+      }
+
+      const pageUrl = encodeURIComponent(window.location.href.split('#')[0]);
+      el('qrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=' + pageUrl;
+    }
+
+    function copyShareUrl() {
+      const url = window.location.href.split('#')[0];
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          el('copyBtn').textContent = 'Link Copied!';
+          setTimeout(() => { el('copyBtn').textContent = 'Copy Share Link'; }, 2000);
+        }).catch(() => {});
+      }
+    }
+
+    async function loadLatestLinks() {
+      try {
+        const res = await fetch('/api/releases');
+        const data = await res.json();
+        const android = data?.latest?.android;
+        const ios = data?.latest?.ios;
+
+        if (android && android.downloadUrl) {
+          el('androidBtn').href = android.downloadUrl;
+          el('androidBtn').textContent = 'Download for Android';
+          el('androidBtn').classList.remove('disabled');
+          el('androidSize').textContent = android.sizeFormatted || 'APK';
+          el('androidDate').textContent = fmtDate(android.updatedAt || android.publishedAt);
+        } else {
+          el('androidBtn').textContent = 'Android Build Coming Soon';
+          el('androidSize').textContent = 'Preparing...';
+        }
+
+        if (ios && ios.downloadUrl) {
+          el('iosBtn').href = ios.downloadUrl;
+          el('iosBtn').textContent = 'Download for iOS';
+          el('iosBtn').classList.remove('disabled');
+          el('iosSize').textContent = ios.sizeFormatted || 'IPA';
+          el('iosDate').textContent = fmtDate(ios.updatedAt || ios.publishedAt);
+        } else {
+          el('iosBtn').textContent = 'iOS Build Coming Soon';
+          el('iosSize').textContent = 'Preparing...';
+        }
+      } catch {
+        el('androidBtn').textContent = 'Unable to load download link';
+        el('iosBtn').textContent = 'Unable to load download link';
+      }
+    }
+
+    detectPlatform();
+    loadLatestLinks();
+  </script>
+</body>
+</html>

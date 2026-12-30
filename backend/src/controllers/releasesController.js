@@ -115,6 +115,11 @@ export function serveDownloadsPortal(req, res) {
   res.sendFile(viewPath);
 }
 
+export function servePublicDownload(req, res) {
+  const viewPath = path.join(__dirname, '..', 'views', 'publicDownload.html');
+  res.sendFile(viewPath);
+}
+
 export async function getReleasesFeed(req, res) {
   try {
     const force = req.query.refresh === '1' || req.query.refresh === 'true';
