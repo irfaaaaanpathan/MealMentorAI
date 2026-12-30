@@ -1,7 +1,13 @@
 import Foundation
 import WidgetKit
 
-private func resolveMealMentorAppGroup() -> String {
+private func resolveMealMentorAppGroup() -> String? {
+  // 1. SideStore / AltStore dynamically remap App Groups in Info.plist ALTAppGroups
+  if let altGroups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
+     let firstAlt = altGroups.first, !firstAlt.isEmpty {
+    return firstAlt
+  }
+  // 2. Otherwise inspect embedded.mobileprovision entitlements directly
   if let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
      let data = try? Data(contentsOf: url),
      let text = String(data: data, encoding: .isoLatin1),
@@ -17,7 +23,7 @@ private func resolveMealMentorAppGroup() -> String {
       return firstGroup
     }
   }
-  return "group.com.mealmentor.ai"
+  return nil
 }
 
 @objc(IosWidgetBridge)
@@ -31,11 +37,12 @@ class IosWidgetBridge: NSObject {
   @objc(updateWidgetJson:)
   func updateWidgetJson(_ jsonStr: String) {
     DispatchQueue.global(qos: .utility).async {
-      let groupId = resolveMealMentorAppGroup()
-      if let defaults = UserDefaults(suiteName: groupId) {
-        defaults.set(jsonStr, forKey: "mealmentor_widget_payload_json")
-        defaults.synchronize()
+      guard let groupId = resolveMealMentorAppGroup(),
+            let defaults = UserDefaults(suiteName: groupId) else {
+        return
       }
+      defaults.set(jsonStr, forKey: "mealmentor_widget_payload_json")
+      defaults.synchronize()
       if #available(iOS 14.0, *) {
         DispatchQueue.main.async {
           WidgetCenter.shared.reloadAllTimelines()

@@ -27,12 +27,17 @@ struct MealMentorWidgetStats: Codable {
   var glassTransparency: Int = 55
 }
 
-private func resolvedWidgetGroupId() -> String {
+private func resolvedWidgetGroupId() -> String? {
+  if let altGroups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
+     let firstAlt = altGroups.first, !firstAlt.isEmpty {
+    return firstAlt
+  }
   if let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
      let data = try? Data(contentsOf: url),
      let text = String(data: data, encoding: .isoLatin1),
      let startRange = text.range(of: "<?xml"),
-     let endRange = text.range(of: "</plist>") {
+     let endRange = text.range(of: "</plist>"),
+     startRange.lowerBound < endRange.upperBound {
     let plistString = String(text[startRange.lowerBound..<endRange.upperBound])
     if let plistData = plistString.data(using: .utf8),
        let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
@@ -42,12 +47,12 @@ private func resolvedWidgetGroupId() -> String {
       return firstGroup
     }
   }
-  return "group.com.mealmentor.ai"
+  return nil
 }
 
 private func loadMealMentorWidgetStats() -> MealMentorWidgetStats {
-  let groupId = resolvedWidgetGroupId()
-  if let defaults = UserDefaults(suiteName: groupId),
+  if let groupId = resolvedWidgetGroupId(),
+     let defaults = UserDefaults(suiteName: groupId),
      let jsonStr = defaults.string(forKey: "mealmentor_widget_payload_json"),
      let data = jsonStr.data(using: .utf8),
      let decoded = try? JSONDecoder().decode(MealMentorWidgetStats.self, from: data) {

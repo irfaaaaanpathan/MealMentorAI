@@ -31,16 +31,21 @@ const withIosWidgets = (config) => {
   const widgetBundleId = `${mainBundleId}.widgets`;
   const appVersion = config?.version || '1.1.4';
 
-  // 0. Fix Expo SDK 58 SceneDelegate class lookup mismatch:
+  // 0. Fix Expo SDK 58 SceneDelegate class lookup mismatch & expose ALTAppGroups for SideStore/AltStore:
   // Expo template's SceneDelegate.swift uses `@objc(SceneDelegate)`, which registers
   // the Objective-C runtime class as `"SceneDelegate"` (without `$(PRODUCT_MODULE_NAME).`).
-  // When Info.plist had `$(PRODUCT_MODULE_NAME).SceneDelegate`, UIKit got nil -> blank white screen.
+  // Also declare ALTAppGroups so on-device signers (SideStore/AltStore) can remap App Groups on unsigned IPAs.
   config = withInfoPlist(config, (modConfig) => {
     const manifest = modConfig.modResults.UIApplicationSceneManifest;
     const configs = manifest?.UISceneConfigurations?.UIWindowSceneSessionRoleApplication;
     if (Array.isArray(configs) && configs.length > 0) {
       configs[0].UISceneDelegateClassName = 'SceneDelegate';
     }
+    const altGroups = modConfig.modResults.ALTAppGroups || [];
+    if (!altGroups.includes(APP_GROUP_ID)) {
+      altGroups.push(APP_GROUP_ID);
+    }
+    modConfig.modResults.ALTAppGroups = altGroups;
     return modConfig;
   });
 
@@ -73,7 +78,7 @@ const withIosWidgets = (config) => {
         }
       }
 
-      // Ensure SceneDelegate.swift cleanly exposes @objc(SceneDelegate) & makes window key/visible
+      // Ensure SceneDelegate.swift cleanly exposes @objc(SceneDelegate) & guards against double RN root initialization
       const sceneDelegatePath = path.join(mainAppDir, 'SceneDelegate.swift');
       if (fs.existsSync(sceneDelegatePath)) {
         const sceneSwift = `internal import Expo
@@ -86,6 +91,13 @@ class SceneDelegate: ExpoAppSceneDelegate {
     willConnectTo session: UISceneSession,
     options connectionOptions: UIScene.ConnectionOptions
   ) {
+    if self.window?.rootViewController != nil {
+      if let windowScene = scene as? UIWindowScene {
+        self.window?.windowScene = windowScene
+      }
+      self.window?.makeKeyAndVisible()
+      return
+    }
     super.scene(scene, willConnectTo: session, options: connectionOptions)
     window?.makeKeyAndVisible()
   }
@@ -183,7 +195,7 @@ class SceneDelegate: ExpoAppSceneDelegate {
         for (const cfgRef of buildConfigList.buildConfigurations) {
           const cfg = configurations[cfgRef.value];
           if (cfg && cfg.buildSettings) {
-            cfg.buildSettings.IPHONEOS_DEPLOYMENT_TARGET = '16.0';
+            cfg.buildSettings.IPHONEOS_DEPLOYMENT_TARGET = '16.4';
             cfg.buildSettings.SWIFT_VERSION = '5.0';
             cfg.buildSettings.TARGETED_DEVICE_FAMILY = '"1,2"';
             cfg.buildSettings.PRODUCT_BUNDLE_IDENTIFIER = `"${widgetBundleId}"`;

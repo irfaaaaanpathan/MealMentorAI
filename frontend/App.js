@@ -5,13 +5,18 @@ import { ThemeProvider } from './src/context/ThemeContext';
 import AppNavigator from './src/navigation/AppNavigator';
 
 export default function App() {
+  const safeInitialMetrics =
+    initialWindowMetrics && typeof initialWindowMetrics === 'object'
+      ? initialWindowMetrics
+      : undefined;
+
   return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <ErrorBoundary>
+    <ErrorBoundary>
+      <SafeAreaProvider initialMetrics={safeInitialMetrics}>
         <ThemeProvider>
           <AppNavigator />
         </ThemeProvider>
-      </ErrorBoundary>
-    </SafeAreaProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }

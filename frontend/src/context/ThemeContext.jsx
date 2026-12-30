@@ -39,19 +39,28 @@ export function ThemeProvider({ children }) {
   const [glassTransparency, setGlassTransparencyState] = useState(55);
 
   useEffect(() => {
-    AsyncStorage.getItem(THEME_STORAGE_KEY)
-      .then((raw) => {
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed?.mode && ['light', 'dark', 'glass'].includes(parsed.mode)) {
-          setThemeModeState(parsed.mode);
-        }
-        if (typeof parsed?.glassTransparency === 'number') {
-          const clamped = Math.min(95, Math.max(15, Math.round(parsed.glassTransparency)));
-          setGlassTransparencyState(clamped);
-        }
-      })
-      .catch(() => {});
+    let mounted = true;
+    try {
+      AsyncStorage.getItem(THEME_STORAGE_KEY)
+        .then((raw) => {
+          if (!mounted || !raw) return;
+          try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return;
+            if (parsed.mode && ['light', 'dark', 'glass'].includes(parsed.mode)) {
+              setThemeModeState(parsed.mode);
+            }
+            if (typeof parsed.glassTransparency === 'number') {
+              const clamped = Math.min(95, Math.max(15, Math.round(parsed.glassTransparency)));
+              setGlassTransparencyState(clamped);
+            }
+          } catch {}
+        })
+        .catch(() => {});
+    } catch {}
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const persist = useCallback((nextMode, nextTransparency) => {

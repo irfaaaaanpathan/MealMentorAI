@@ -213,12 +213,21 @@ export default function AppNavigator() {
 
   // Re-sync from Azure whenever app returns to foreground (e.g. after backgrounding or RAM pressure)
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && isAuthenticated && currentUser?.uid) {
-        hydrateFromAzure(currentUser);
-      }
-    });
-    return () => sub.remove();
+    let sub = null;
+    try {
+      sub = AppState.addEventListener('change', (nextState) => {
+        try {
+          if (nextState === 'active' && isAuthenticated && currentUser?.uid) {
+            hydrateFromAzure(currentUser);
+          }
+        } catch {}
+      });
+    } catch {}
+    return () => {
+      try {
+        sub?.remove?.();
+      } catch {}
+    };
   }, [isAuthenticated, currentUser, hydrateFromAzure]);
 
   // Handle Android hardware back button cleanly inside app navigation
@@ -247,79 +256,97 @@ export default function AppNavigator() {
       return false;
     };
 
-    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => subscription.remove();
+    let subscription = null;
+    try {
+      subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    } catch {}
+    return () => {
+      try {
+        subscription?.remove?.();
+      } catch {}
+    };
   }, [showEditGoals, isAuthenticated, authView, activeTab]);
 
-  // Listen for Deep Link from Android Home Screen Widgets
+  // Listen for Deep Link from Home Screen Widgets
   useEffect(() => {
     const handleDeepLink = (event) => {
-      if (event?.url && event.url.toLowerCase().includes('scan')) {
-        setActiveTab('scan');
-      }
-    };
-
-    Linking.getInitialURL()
-      .then((initialUrl) => {
-        if (initialUrl && initialUrl.toLowerCase().includes('scan')) {
+      try {
+        if (event?.url && event.url.toLowerCase().includes('scan')) {
           setActiveTab('scan');
         }
-      })
-      .catch(() => { });
+      } catch {}
+    };
 
-    const subscription = Linking.addEventListener('url', handleDeepLink);
+    try {
+      Linking.getInitialURL()
+        .then((initialUrl) => {
+          if (initialUrl && initialUrl.toLowerCase().includes('scan')) {
+            setActiveTab('scan');
+          }
+        })
+        .catch(() => { });
+    } catch {}
+
+    let subscription = null;
+    try {
+      subscription = Linking.addEventListener('url', handleDeepLink);
+    } catch {}
     return () => {
-      if (subscription && typeof subscription.remove === 'function') {
-        subscription.remove();
-      }
+      try {
+        if (subscription && typeof subscription.remove === 'function') {
+          subscription.remove();
+        }
+      } catch {}
     };
   }, []);
 
   // Keep Android & iOS Home Screen Widgets updated with live macros, enabled trackers & theme
   useEffect(() => {
-    const today = getLocalDateString();
-    const todayMeals = meals.filter((m) => normalizeMealDate(m) === today);
-    const totalCalories = todayMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
-    const totalProtein = todayMeals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
-    const totalCarbs = todayMeals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
-    const totalFat = todayMeals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
+    try {
+      const today = getLocalDateString();
+      const todayMeals = (Array.isArray(meals) ? meals : []).filter((m) => normalizeMealDate(m) === today);
+      const totalCalories = todayMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
+      const totalProtein = todayMeals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
+      const totalCarbs = todayMeals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
+      const totalFat = todayMeals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
 
-    const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
-    const targetProtein = Number(userProfile?.dailyProteinTarget || userProfile?.macroGrams?.protein) || 125;
-    const targetCarbs = Number(userProfile?.dailyCarbsTarget || userProfile?.macroGrams?.carbs) || 220;
-    const targetFat = Number(userProfile?.dailyFatTarget || userProfile?.macroGrams?.fats) || 55;
+      const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
+      const targetProtein = Number(userProfile?.dailyProteinTarget || userProfile?.macroGrams?.protein) || 125;
+      const targetCarbs = Number(userProfile?.dailyCarbsTarget || userProfile?.macroGrams?.carbs) || 220;
+      const targetFat = Number(userProfile?.dailyFatTarget || userProfile?.macroGrams?.fats) || 55;
 
-    const medsList = Array.isArray(trackersData?.medicine) ? trackersData.medicine : [];
-    const medicineTaken = medsList.filter((m) => m.taken).length;
-    const enabledTrackers = Object.entries(trackerPrefs || {})
-      .filter(([key, val]) => key !== 'overview' && val !== false)
-      .map(([key]) => key);
+      const medsList = Array.isArray(trackersData?.medicine) ? trackersData.medicine : [];
+      const medicineTaken = medsList.filter((m) => m.taken).length;
+      const enabledTrackers = Object.entries(trackerPrefs || {})
+        .filter(([key, val]) => key !== 'overview' && val !== false)
+        .map(([key]) => key);
 
-    syncWidgetsWithApp({
-      calories: totalCalories,
-      targetCalories,
-      protein: totalProtein,
-      targetProtein,
-      carbs: totalCarbs,
-      targetCarbs,
-      fat: totalFat,
-      targetFat,
-      steps: trackersData?.steps?.count || 0,
-      targetSteps: trackersData?.steps?.target || 8000,
-      water: waterGlasses || 0,
-      targetWater: trackersData?.hydration?.target || 8,
-      sleep: trackersData?.sleep?.hours || 0,
-      targetSleep: trackersData?.sleep?.target || 8,
-      workout: trackersData?.workout?.minutes || 0,
-      targetWorkout: trackersData?.workout?.target || 45,
-      medicineTaken,
-      medicineTotal: medsList.length,
-      weight: trackersData?.weight?.current ?? userProfile?.weightKg ?? 70,
-      targetWeight: trackersData?.weight?.target ?? 68,
-      enabledTrackers,
-      themeMode,
-      glassTransparency,
-    });
+      syncWidgetsWithApp({
+        calories: totalCalories,
+        targetCalories,
+        protein: totalProtein,
+        targetProtein,
+        carbs: totalCarbs,
+        targetCarbs,
+        fat: totalFat,
+        targetFat,
+        steps: trackersData?.steps?.count || 0,
+        targetSteps: trackersData?.steps?.target || 8000,
+        water: waterGlasses || 0,
+        targetWater: trackersData?.hydration?.target || 8,
+        sleep: trackersData?.sleep?.hours || 0,
+        targetSleep: trackersData?.sleep?.target || 8,
+        workout: trackersData?.workout?.minutes || 0,
+        targetWorkout: trackersData?.workout?.target || 45,
+        medicineTaken,
+        medicineTotal: medsList.length,
+        weight: trackersData?.weight?.current ?? userProfile?.weightKg ?? 70,
+        targetWeight: trackersData?.weight?.target ?? 68,
+        enabledTrackers,
+        themeMode,
+        glassTransparency,
+      });
+    } catch {}
   }, [meals, waterGlasses, trackersData, trackerPrefs, userProfile, themeMode, glassTransparency]);
 
   // Subscribe to Firebase Auth state on mount
@@ -328,38 +355,48 @@ export default function AppNavigator() {
       setIsAuthLoading(false);
     }, 4500);
 
-    checkRedirectResult()
-      .then((res) => {
-        if (res && res.success && res.user) {
-          setCurrentUser(res.user);
+    try {
+      checkRedirectResult()
+        .then((res) => {
+          if (res && res.success && res.user) {
+            setCurrentUser(res.user);
+            if (!awaitingOtpRef.current) {
+              setIsAuthenticated(true);
+            }
+          }
+        })
+        .catch(() => { });
+    } catch {}
+
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = subscribeToAuthChanges((user) => {
+        clearTimeout(fallbackTimer);
+        if (user) {
+          setCurrentUser(user);
           if (!awaitingOtpRef.current) {
             setIsAuthenticated(true);
           }
+        } else {
+          setCurrentUser(null);
+          setIsAuthenticated(false);
+          setUserProfile(null);
+          setMeals([]);
+          setWaterGlasses(0);
+          setHasCompletedOnboarding(false);
         }
-      })
-      .catch(() => { });
-
-    const unsubscribe = subscribeToAuthChanges((user) => {
+        setIsAuthLoading(false);
+      });
+    } catch {
       clearTimeout(fallbackTimer);
-      if (user) {
-        setCurrentUser(user);
-        if (!awaitingOtpRef.current) {
-          setIsAuthenticated(true);
-        }
-      } else {
-        setCurrentUser(null);
-        setIsAuthenticated(false);
-        setUserProfile(null);
-        setMeals([]);
-        setWaterGlasses(0);
-        setHasCompletedOnboarding(false);
-      }
       setIsAuthLoading(false);
-    });
+    }
 
     return () => {
       clearTimeout(fallbackTimer);
-      unsubscribe();
+      try {
+        if (typeof unsubscribe === 'function') unsubscribe();
+      } catch {}
     };
   }, []);
 
