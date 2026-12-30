@@ -3,20 +3,32 @@ import { View, StyleSheet, Platform } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../context/ThemeContext';
 
-let NativeGlassView = null;
-let checkLiquidGlass = () => false;
-try {
-  const glassMod = require('expo-glass-effect');
-  NativeGlassView = glassMod.GlassView || null;
-  checkLiquidGlass = glassMod.isLiquidGlassAvailable || (() => false);
-} catch {
-  NativeGlassView = null;
-  checkLiquidGlass = () => false;
+let cachedGlassMod;
+function getGlassModule() {
+  if (Platform.OS !== 'ios') return null;
+  if (cachedGlassMod !== undefined) return cachedGlassMod;
+  try {
+    cachedGlassMod = require('expo-glass-effect');
+  } catch {
+    cachedGlassMod = null;
+  }
+  return cachedGlassMod;
 }
 
 export function isNativeLiquidGlassSupported() {
   try {
-    return Platform.OS === 'ios' && Boolean(NativeGlassView) && Boolean(checkLiquidGlass());
+    if (Platform.OS !== 'ios') return false;
+    const glassMod = getGlassModule();
+    if (!glassMod || !glassMod.GlassView) return false;
+    const hasLiquidGlass =
+      typeof glassMod.isLiquidGlassAvailable === 'function'
+        ? glassMod.isLiquidGlassAvailable()
+        : false;
+    const hasApi =
+      typeof glassMod.isGlassEffectAPIAvailable === 'function'
+        ? glassMod.isGlassEffectAPIAvailable()
+        : true;
+    return Boolean(hasLiquidGlass && hasApi);
   } catch {
     return false;
   }
@@ -67,23 +79,26 @@ export default function GlassSurface({
   const glassStyleMode = glassTransparency >= 55 ? 'clear' : 'regular';
 
   if (isNativeLiquidGlassSupported()) {
-    return (
-      <NativeGlassView
-        glassEffectStyle={glassStyleMode}
-        tintColor={effectiveTint}
-        isInteractive={interactive}
-        style={[
-          styles.nativeGlassBase,
-          {
-            borderRadius,
-            borderColor: colors.cardBorder,
-          },
-          style,
-        ]}
-      >
-        {children}
-      </NativeGlassView>
-    );
+    const NativeGlassView = getGlassModule()?.GlassView;
+    if (NativeGlassView) {
+      return (
+        <NativeGlassView
+          glassEffectStyle={glassStyleMode}
+          tintColor={effectiveTint}
+          isInteractive={interactive}
+          style={[
+            styles.nativeGlassBase,
+            {
+              borderRadius,
+              borderColor: colors.cardBorder,
+            },
+            style,
+          ]}
+        >
+          {children}
+        </NativeGlassView>
+      );
+    }
   }
 
   return (
@@ -100,7 +115,7 @@ export default function GlassSurface({
       <BlurView
         intensity={blurIntensity}
         tint="light"
-        experimentalBlurMethod="dimezisBlurView"
+        blurMethod={Platform.OS === 'android' ? 'dimezisBlurView' : undefined}
         style={StyleSheet.absoluteFill}
       />
       <View
