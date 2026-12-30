@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_rings_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_card_rounded_bg"
+    android:padding="14dp">
+
+    <!-- Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="10dp">
+
+        <TextView
+            android:id="@+id/rings_header_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Daily Overview • Macros"
+            android:textColor="#005C55"
+            android:textStyle="bold"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/rings_header_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="2,100 kcal left"
+            android:textColor="#64748B"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- 4 Circular Progress Rings (Same across Android & iOS) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <!-- Calories Ring -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/ring_calories_img"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:contentDescription="Calories Ring" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="CALORIES"
+                android:textColor="#10B981"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:layout_marginTop="4dp" />
+            <TextView
+                android:id="@+id/ring_calories_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0/2100"
+                android:textColor="#0F172A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Protein Ring -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/ring_protein_img"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:contentDescription="Protein Ring" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="PROTEIN"
+                android:textColor="#0EA5E9"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:layout_marginTop="6dp" />
+            <TextView
+                android:id="@+id/ring_protein_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0/125g"
+                android:textColor="#0F172A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Carbs Ring -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/ring_carbs_img"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:contentDescription="Carbs Ring" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="CARBS"
+                android:textColor="#F59E0B"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:layout_marginTop="6dp" />
+            <TextView
+                android:id="@+id/ring_carbs_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0/220g"
+                android:textColor="#0F172A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Fat Ring -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/ring_fat_img"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:contentDescription="Fat Ring" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="FAT"
+                android:textColor="#F97316"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:layout_marginTop="6dp" />
+            <TextView
+                android:id="@+id/ring_fat_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0/55g"
+                android:textColor="#0F172A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

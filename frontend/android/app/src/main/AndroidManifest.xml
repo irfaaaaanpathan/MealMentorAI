@@ -60,11 +60,11 @@
       </intent-filter>
     </activity>
 
-    <!-- Android Home Screen Widget 1: Master Overview Bento Dashboard -->
+    <!-- Android Home Screen Widget 1: Dynamic Daily Trackers Master Dashboard -->
     <receiver
         android:name="com.mealmentor.ai.MasterOverviewWidgetProvider"
         android:exported="true"
-        android:label="MealMentor AI - Master Overview">
+        android:label="MealMentor AI - Daily Trackers">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
@@ -73,7 +73,20 @@
           android:resource="@xml/widget_master_overview_info" />
     </receiver>
 
-    <!-- Android Home Screen Widget 2: Scan Food Quick Action -->
+    <!-- Android Home Screen Widget 2: Daily Overview Circular Macro Rings -->
+    <receiver
+        android:name="com.mealmentor.ai.DailyMacroRingsWidgetProvider"
+        android:exported="true"
+        android:label="MealMentor AI - Daily Overview Rings">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+          android:name="android.appwidget.provider"
+          android:resource="@xml/widget_daily_macro_rings_info" />
+    </receiver>
+
+    <!-- Android Home Screen Widget 3: Scan Food Quick Action -->
     <receiver
         android:name="com.mealmentor.ai.ScanFoodWidgetProvider"
         android:exported="true"

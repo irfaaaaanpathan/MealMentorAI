@@ -60,6 +60,7 @@
     "owner": "irfanpathan21",
     "plugins": [
       "./plugins/withAndroidWidgets.js",
+      "./plugins/withIosWidgets.js",
       "expo-web-browser",
       "expo-status-bar",
       [

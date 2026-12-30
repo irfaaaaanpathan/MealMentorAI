@@ -35,4 +35,3 @@ class ScanFoodWidgetProvider : AppWidgetProvider() {
         }
     }
 }
-

@@ -13,8 +13,10 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors as baseColors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { useTheme } from '../context/ThemeContext';
 import TopAppBar from '../components/TopAppBar';
 import BottomNavBar from '../components/BottomNavBar';
 import NotificationsModal from '../components/NotificationsModal';
@@ -112,6 +114,7 @@ export default function AppNavigator() {
   const [awaitingOtp, setAwaitingOtp] = useState(false);
   const [showEditGoals, setShowEditGoals] = useState(false);
 
+  const { colors, themeMode, isDark, isGlass, glassTransparency } = useTheme();
   const awaitingOtpRef = useRef(false);
   useEffect(() => {
     awaitingOtpRef.current = awaitingOtp;
@@ -272,16 +275,35 @@ export default function AppNavigator() {
     };
   }, []);
 
-  // Keep Android Home Screen Widgets updated with live calories, water, steps, sleep, & workout
+  // Keep Android & iOS Home Screen Widgets updated with live macros, enabled trackers & theme
   useEffect(() => {
     const today = getLocalDateString();
     const todayMeals = meals.filter((m) => normalizeMealDate(m) === today);
     const totalCalories = todayMeals.reduce((sum, m) => sum + (Number(m.calories) || 0), 0);
+    const totalProtein = todayMeals.reduce((sum, m) => sum + (Number(m.protein) || 0), 0);
+    const totalCarbs = todayMeals.reduce((sum, m) => sum + (Number(m.carbs) || 0), 0);
+    const totalFat = todayMeals.reduce((sum, m) => sum + (Number(m.fat) || 0), 0);
+
     const targetCalories = Number(userProfile?.dailyCalorieTarget) || 2100;
+    const targetProtein = Number(userProfile?.dailyProteinTarget || userProfile?.macroGrams?.protein) || 125;
+    const targetCarbs = Number(userProfile?.dailyCarbsTarget || userProfile?.macroGrams?.carbs) || 220;
+    const targetFat = Number(userProfile?.dailyFatTarget || userProfile?.macroGrams?.fats) || 55;
+
+    const medsList = Array.isArray(trackersData?.medicine) ? trackersData.medicine : [];
+    const medicineTaken = medsList.filter((m) => m.taken).length;
+    const enabledTrackers = Object.entries(trackerPrefs || {})
+      .filter(([key, val]) => key !== 'overview' && val !== false)
+      .map(([key]) => key);
 
     syncWidgetsWithApp({
       calories: totalCalories,
       targetCalories,
+      protein: totalProtein,
+      targetProtein,
+      carbs: totalCarbs,
+      targetCarbs,
+      fat: totalFat,
+      targetFat,
       steps: trackersData?.steps?.count || 0,
       targetSteps: trackersData?.steps?.target || 8000,
       water: waterGlasses || 0,
@@ -289,8 +311,16 @@ export default function AppNavigator() {
       sleep: trackersData?.sleep?.hours || 0,
       targetSleep: trackersData?.sleep?.target || 8,
       workout: trackersData?.workout?.minutes || 0,
+      targetWorkout: trackersData?.workout?.target || 45,
+      medicineTaken,
+      medicineTotal: medsList.length,
+      weight: trackersData?.weight?.current ?? userProfile?.weightKg ?? 70,
+      targetWeight: trackersData?.weight?.target ?? 68,
+      enabledTrackers,
+      themeMode,
+      glassTransparency,
     });
-  }, [meals, waterGlasses, trackersData, userProfile?.dailyCalorieTarget]);
+  }, [meals, waterGlasses, trackersData, trackerPrefs, userProfile, themeMode, glassTransparency]);
 
   // Subscribe to Firebase Auth state on mount
   useEffect(() => {
@@ -689,10 +719,10 @@ export default function AppNavigator() {
   // Auth Loading Splash Screen
   if (isAuthLoading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={[styles.loadingContainer, { backgroundColor: isDark ? '#091114' : '#FFFFFF' }]}>
         <MaterialIcons name="local-dining" size={48} color={colors.primary} />
-        <Text style={styles.loadingTitle}>MealMentor AI</Text>
-        <Text style={styles.loadingSubtitle}>Clinical Nutrition & Metabolic Health</Text>
+        <Text style={[styles.loadingTitle, { color: colors.primary }]}>MealMentor AI</Text>
+        <Text style={[styles.loadingSubtitle, { color: colors.textMuted }]}>Clinical Nutrition & Metabolic Health</Text>
         <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 24 }} />
       </View>
     );
@@ -879,8 +909,31 @@ export default function AppNavigator() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+    <SafeAreaView
+      style={[
+        styles.safeArea,
+        { backgroundColor: isDark ? '#091114' : isGlass ? '#E6F7F4' : '#FFFFFF' },
+      ]}
+      edges={['top', 'left', 'right']}
+    >
+      <StatusBar
+        barStyle={colors.statusBarStyle}
+        backgroundColor={isDark ? '#091114' : isGlass ? '#E6F7F4' : '#FFFFFF'}
+      />
+
+      {isGlass && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <LinearGradient
+            colors={['#CCFBF1', '#E0F2FE', '#F0FDF4', '#FEF3C7']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={[styles.glassOrb, styles.glassOrbOne]} />
+          <View style={[styles.glassOrb, styles.glassOrbTwo]} />
+          <View style={[styles.glassOrb, styles.glassOrbThree]} />
+        </View>
+      )}
 
       {/* Top App Bar with Clinical Brand & Avatar */}
       <TopAppBar
@@ -913,7 +966,34 @@ export default function AppNavigator() {
   );
 }
 
+const colors = baseColors;
+
 const styles = StyleSheet.create({
+  glassOrb: {
+    position: 'absolute',
+    borderRadius: 999,
+  },
+  glassOrbOne: {
+    width: 240,
+    height: 240,
+    top: -40,
+    right: -60,
+    backgroundColor: 'rgba(16, 185, 129, 0.24)',
+  },
+  glassOrbTwo: {
+    width: 220,
+    height: 220,
+    top: 260,
+    left: -70,
+    backgroundColor: 'rgba(14, 165, 233, 0.22)',
+  },
+  glassOrbThree: {
+    width: 200,
+    height: 200,
+    bottom: 60,
+    right: -40,
+    backgroundColor: 'rgba(245, 158, 11, 0.18)',
+  },
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',

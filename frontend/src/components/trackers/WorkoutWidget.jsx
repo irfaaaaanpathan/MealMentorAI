@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import GlassSurface from '../GlassSurface';
+import { useTheme } from '../../context/ThemeContext';
+import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 
@@ -12,6 +14,7 @@ export default function WorkoutWidget({
   calories = 160,
   onLogWorkout,
 }) {
+  const { colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
   const [inputMinutes, setInputMinutes] = useState('30');
   const [inputType, setInputType] = useState('Strength & Cardio');
@@ -34,15 +37,15 @@ export default function WorkoutWidget({
   };
 
   return (
-    <View style={styles.card}>
+    <GlassSurface borderRadius={20} style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
           <View style={[styles.iconCircle, { backgroundColor: '#FFEDD5' }]}>
             <MaterialIcons name="fitness-center" size={22} color="#F97316" />
           </View>
           <View>
-            <Text style={styles.title}>Workout & Burn</Text>
-            <Text style={styles.subtitle}>Active physical exercise</Text>
+            <Text style={[styles.title, { color: colors.textMain }]}>Workout & Burn</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>Active physical exercise</Text>
           </View>
         </View>
 
@@ -133,9 +136,11 @@ export default function WorkoutWidget({
           </View>
         </View>
       </Modal>
-    </View>
+    </GlassSurface>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   card: {

@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import GlassSurface from '../GlassSurface';
+import { useTheme } from '../../context/ThemeContext';
+import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 export default function MasterOverviewWidget({
@@ -16,22 +18,25 @@ export default function MasterOverviewWidget({
   onUpdateWater,
   onConnectHealth,
 }) {
+  const { colors, isDark } = useTheme();
   const caloriesRemaining = Math.max(0, caloriesTarget - caloriesConsumed);
   const caloriesPct = Math.min(100, Math.round((caloriesConsumed / (caloriesTarget || 1)) * 100));
   const stepsPct = Math.min(100, Math.round((stepsCount / (stepsTarget || 1)) * 100));
   const waterPct = Math.min(100, Math.round((waterGlasses / (waterTarget || 1)) * 100));
+  const cellBg = isDark ? colors.surfaceMuted : colors.surfaceContainerLow;
+  const trackBg = colors.ringTrack || '#E2E8F0';
 
   return (
-    <View style={styles.cardContainer}>
+    <GlassSurface borderRadius={22} style={styles.cardContainer}>
       {/* Header */}
       <View style={styles.cardHeader}>
         <View style={styles.titleRow}>
-          <View style={styles.masterIconCircle}>
-            <MaterialIcons name="dashboard-customize" size={18} color="#005C55" />
+          <View style={[styles.masterIconCircle, { backgroundColor: colors.mintLight }]}>
+            <MaterialIcons name="dashboard-customize" size={18} color={colors.primary} />
           </View>
           <View>
-            <Text style={styles.cardTitle}>Daily Master Overview</Text>
-            <Text style={styles.cardSub}>Unified Health & Metabolic Tracking</Text>
+            <Text style={[styles.cardTitle, { color: colors.textMain }]}>Daily Master Overview</Text>
+            <Text style={[styles.cardSub, { color: colors.textMuted }]}>Unified Health & Metabolic Tracking</Text>
           </View>
         </View>
 
@@ -44,22 +49,26 @@ export default function MasterOverviewWidget({
       {/* 2x2 Bento Matrix */}
       <View style={styles.bentoMatrix}>
         {/* Cell 1: Calories */}
-        <TouchableOpacity style={styles.bentoCell} onPress={onNavigateToScan} activeOpacity={0.85}>
+        <TouchableOpacity
+          style={[styles.bentoCell, { backgroundColor: cellBg, borderColor: colors.cardBorder }]}
+          onPress={onNavigateToScan}
+          activeOpacity={0.85}
+        >
           <View style={styles.cellTop}>
             <View style={[styles.cellIcon, { backgroundColor: 'rgba(0, 92, 85, 0.1)' }]}>
-              <MaterialIcons name="local-fire-department" size={16} color="#005C55" />
+              <MaterialIcons name="local-fire-department" size={16} color={colors.primary} />
             </View>
             <Text style={styles.cellBadge}>{caloriesRemaining} left</Text>
           </View>
-          <Text style={styles.cellValue}>{caloriesConsumed}</Text>
-          <Text style={styles.cellLabel}>kcal eaten of {caloriesTarget}</Text>
-          <View style={styles.cellProgressTrack}>
-            <View style={[styles.cellProgressFill, { width: `${caloriesPct}%`, backgroundColor: '#005C55' }]} />
+          <Text style={[styles.cellValue, { color: colors.textMain }]}>{caloriesConsumed}</Text>
+          <Text style={[styles.cellLabel, { color: colors.textMuted }]}>kcal eaten of {caloriesTarget}</Text>
+          <View style={[styles.cellProgressTrack, { backgroundColor: trackBg }]}>
+            <View style={[styles.cellProgressFill, { width: `${caloriesPct}%`, backgroundColor: '#10B981' }]} />
           </View>
         </TouchableOpacity>
 
         {/* Cell 2: Steps */}
-        <View style={styles.bentoCell}>
+        <View style={[styles.bentoCell, { backgroundColor: cellBg, borderColor: colors.cardBorder }]}>
           <View style={styles.cellTop}>
             <View style={[styles.cellIcon, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
               <MaterialIcons name="directions-walk" size={16} color="#10B981" />
@@ -68,15 +77,15 @@ export default function MasterOverviewWidget({
               {stepsPct}%
             </Text>
           </View>
-          <Text style={styles.cellValue}>{stepsCount.toLocaleString()}</Text>
-          <Text style={styles.cellLabel}>steps of {stepsTarget.toLocaleString()}</Text>
-          <View style={styles.cellProgressTrack}>
+          <Text style={[styles.cellValue, { color: colors.textMain }]}>{stepsCount.toLocaleString()}</Text>
+          <Text style={[styles.cellLabel, { color: colors.textMuted }]}>steps of {stepsTarget.toLocaleString()}</Text>
+          <View style={[styles.cellProgressTrack, { backgroundColor: trackBg }]}>
             <View style={[styles.cellProgressFill, { width: `${stepsPct}%`, backgroundColor: '#10B981' }]} />
           </View>
         </View>
 
         {/* Cell 3: Water */}
-        <View style={styles.bentoCell}>
+        <View style={[styles.bentoCell, { backgroundColor: cellBg, borderColor: colors.cardBorder }]}>
           <View style={styles.cellTop}>
             <View style={[styles.cellIcon, { backgroundColor: 'rgba(2, 132, 199, 0.12)' }]}>
               <MaterialIcons name="local-drink" size={16} color="#0284C7" />
@@ -91,15 +100,17 @@ export default function MasterOverviewWidget({
               </TouchableOpacity>
             )}
           </View>
-          <Text style={styles.cellValue}>{waterGlasses}</Text>
-          <Text style={styles.cellLabel}>glasses of {waterTarget} ({(waterGlasses * 250 / 1000).toFixed(1)} L)</Text>
-          <View style={styles.cellProgressTrack}>
+          <Text style={[styles.cellValue, { color: colors.textMain }]}>{waterGlasses}</Text>
+          <Text style={[styles.cellLabel, { color: colors.textMuted }]}>
+            glasses of {waterTarget} ({(waterGlasses * 250 / 1000).toFixed(1)} L)
+          </Text>
+          <View style={[styles.cellProgressTrack, { backgroundColor: trackBg }]}>
             <View style={[styles.cellProgressFill, { width: `${waterPct}%`, backgroundColor: '#0284C7' }]} />
           </View>
         </View>
 
         {/* Cell 4: Sleep / Recovery */}
-        <View style={styles.bentoCell}>
+        <View style={[styles.bentoCell, { backgroundColor: cellBg, borderColor: colors.cardBorder }]}>
           <View style={styles.cellTop}>
             <View style={[styles.cellIcon, { backgroundColor: 'rgba(124, 77, 255, 0.12)' }]}>
               <MaterialIcons name="bedtime" size={16} color="#7C4DFF" />
@@ -108,9 +119,9 @@ export default function MasterOverviewWidget({
               {sleepHours >= 7 ? 'Rest' : 'Active'}
             </Text>
           </View>
-          <Text style={styles.cellValue}>{sleepHours > 0 ? `${sleepHours}h` : '0h'}</Text>
-          <Text style={styles.cellLabel}>rest recorded</Text>
-          <View style={styles.cellProgressTrack}>
+          <Text style={[styles.cellValue, { color: colors.textMain }]}>{sleepHours > 0 ? `${sleepHours}h` : '0h'}</Text>
+          <Text style={[styles.cellLabel, { color: colors.textMuted }]}>rest recorded</Text>
+          <View style={[styles.cellProgressTrack, { backgroundColor: trackBg }]}>
             <View
               style={[
                 styles.cellProgressFill,
@@ -120,7 +131,7 @@ export default function MasterOverviewWidget({
           </View>
         </View>
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 

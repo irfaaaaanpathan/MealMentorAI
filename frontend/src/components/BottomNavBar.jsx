@@ -2,7 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import GlassSurface from './GlassSurface';
+import { useTheme } from '../context/ThemeContext';
+import { colors as baseColors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 const TABS = [
@@ -15,10 +17,21 @@ const TABS = [
 
 export default function BottomNavBar({ activeTab, onSelectTab }) {
   const insets = useSafeAreaInsets();
+  const { colors, isGlass, isDark } = useTheme();
   const dynamicBottomPadding = Math.max(insets.bottom, Platform.OS === 'android' ? 28 : 16) + 4;
 
   return (
-    <View style={[styles.navContainer, { paddingBottom: dynamicBottomPadding }]}>
+    <GlassSurface
+      borderRadius={isGlass ? 26 : 0}
+      tintColor={isGlass ? colors.navBackground : undefined}
+      style={[
+        styles.navContainer,
+        { paddingBottom: dynamicBottomPadding },
+        isGlass && styles.floatingGlassNav,
+        !isGlass && { backgroundColor: colors.navBackground },
+        isDark && { borderTopWidth: 1, borderTopColor: colors.cardBorder },
+      ]}
+    >
       <View style={styles.tabsRow}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -32,10 +45,10 @@ export default function BottomNavBar({ activeTab, onSelectTab }) {
                 onPress={() => onSelectTab(tab.key)}
                 activeOpacity={0.85}
               >
-                <View style={styles.centerIconCircle}>
-                  <MaterialIcons name={tab.icon} size={26} color={colors.onPrimary} />
+                <View style={[styles.centerIconCircle, { backgroundColor: colors.primaryContainer }]}>
+                  <MaterialIcons name={tab.icon} size={26} color="#FFFFFF" />
                 </View>
-                <Text style={styles.centerTabLabel}>{tab.label}</Text>
+                <Text style={[styles.centerTabLabel, { color: colors.primary }]}>{tab.label}</Text>
               </TouchableOpacity>
             );
           }
@@ -43,7 +56,10 @@ export default function BottomNavBar({ activeTab, onSelectTab }) {
           return (
             <TouchableOpacity
               key={tab.key}
-              style={[styles.tabButton, isActive && styles.tabButtonActive]}
+              style={[
+                styles.tabButton,
+                isActive && [styles.tabButtonActive, { backgroundColor: colors.primaryContainer }],
+              ]}
               onPress={() => onSelectTab(tab.key)}
               activeOpacity={0.7}
             >
@@ -55,7 +71,9 @@ export default function BottomNavBar({ activeTab, onSelectTab }) {
               <Text
                 style={[
                   styles.tabLabel,
-                  isActive ? styles.tabLabelActive : styles.tabLabelInactive,
+                  isActive
+                    ? styles.tabLabelActive
+                    : [styles.tabLabelInactive, { color: colors.onSurfaceVariant }],
                 ]}
               >
                 {tab.label}
@@ -64,7 +82,7 @@ export default function BottomNavBar({ activeTab, onSelectTab }) {
           );
         })}
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -79,6 +97,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
+  },
+  floatingGlassNav: {
+    marginHorizontal: 10,
+    marginBottom: 6,
   },
   tabsRow: {
     flexDirection: 'row',

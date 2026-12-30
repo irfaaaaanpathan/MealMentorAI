@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import GlassSurface from '../GlassSurface';
+import { useTheme } from '../../context/ThemeContext';
+import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 
@@ -12,6 +14,7 @@ export default function WeightWidget({
   lastLoggedDate = 'Today',
   onLogWeight,
 }) {
+  const { colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
   const [inputWeight, setInputWeight] = useState(String(currentWeight));
   const { keyboardHeight } = useKeyboardHeight();
@@ -28,15 +31,15 @@ export default function WeightWidget({
   };
 
   return (
-    <View style={styles.card}>
+    <GlassSurface borderRadius={20} style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
           <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
             <MaterialIcons name="monitor-weight" size={22} color="#D97706" />
           </View>
           <View>
-            <Text style={styles.title}>Weight & Body Metrics</Text>
-            <Text style={styles.subtitle}>Target goal: {targetWeight} {unit}</Text>
+            <Text style={[styles.title, { color: colors.textMain }]}>Weight & Body Metrics</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>Target goal: {targetWeight} {unit}</Text>
           </View>
         </View>
 
@@ -108,9 +111,11 @@ export default function WeightWidget({
           </View>
         </View>
       </Modal>
-    </View>
+    </GlassSurface>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   card: {

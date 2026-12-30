@@ -2,6 +2,25 @@ name: Build Unsigned iOS IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach IPA (e.g. dev-latest or v1.2.0)"
+        required: false
+        default: "dev-latest"
+        type: string
+      publish_release:
+        description: "Publish IPA to GitHub Release (for Azure Downloads Portal)"
+        required: false
+        default: true
+        type: boolean
+      release_notes:
+        description: "Optional release notes"
+        required: false
+        default: "Automated MealMentor AI iOS unsigned IPA build"
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   build-ios-unsigned:
@@ -82,3 +101,20 @@ jobs:
           path: MealMentor-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish IPA to GitHub Release
+        if: ${{ inputs.publish_release != false }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag || 'dev-latest' }}
+          NOTES: ${{ inputs.release_notes || 'Automated MealMentor AI iOS build' }}
+        run: |
+          set -euo pipefail
+          COMMIT_SHORT=$(git rev-parse --short HEAD)
+          BODY="${NOTES} (Commit ${COMMIT_SHORT} • Built $(date -u +'%Y-%m-%d %H:%M UTC'))"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" MealMentor-unsigned.ipa --clobber
+            gh release edit "$TAG" --notes "$BODY"
+          else
+            gh release create "$TAG" MealMentor-unsigned.ipa --title "MealMentor AI (${TAG})" --notes "$BODY" --prerelease
+          fi

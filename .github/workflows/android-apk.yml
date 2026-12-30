@@ -1,0 +1,115 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "frontend/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach APK (e.g. dev-latest or v1.2.0)"
+        required: false
+        default: "dev-latest"
+        type: string
+      publish_release:
+        description: "Publish APK to GitHub Release (for Azure Downloads Portal)"
+        required: false
+        default: true
+        type: boolean
+      release_notes:
+        description: "Optional release notes"
+        required: false
+        default: "Automated MealMentor AI development build from GitHub Actions"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    env:
+      CI: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('frontend/package-lock.json', 'frontend/android/**/*.gradle*') }}
+          restore-keys: |
+            gradle-android-
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Expo Prebuild (Android)
+        working-directory: frontend
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build Release APK via Gradle
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare MealMentor-android.apk
+        run: |
+          set -euo pipefail
+          APK_PATH=$(find frontend/android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "Error: Release APK not found"
+            exit 1
+          fi
+          cp "$APK_PATH" MealMentor-android.apk
+          ls -lh MealMentor-android.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MealMentor-android-apk
+          path: MealMentor-android.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.publish_release != false }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag || 'dev-latest' }}
+          NOTES: ${{ inputs.release_notes || 'Automated MealMentor AI build from main branch' }}
+        run: |
+          set -euo pipefail
+          COMMIT_SHORT=$(git rev-parse --short HEAD)
+          BODY="${NOTES} (Commit ${COMMIT_SHORT} • Built $(date -u +'%Y-%m-%d %H:%M UTC'))"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" MealMentor-android.apk --clobber
+            gh release edit "$TAG" --notes "$BODY"
+          else
+            gh release create "$TAG" MealMentor-android.apk --title "MealMentor AI (${TAG})" --notes "$BODY" --prerelease
+          fi

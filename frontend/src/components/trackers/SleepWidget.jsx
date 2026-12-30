@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import GlassSurface from '../GlassSurface';
+import { useTheme } from '../../context/ThemeContext';
+import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import CircularProgress from '../CircularProgress';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
@@ -12,6 +14,7 @@ export default function SleepWidget({
   quality = 'Good Rest',
   onUpdateSleep,
 }) {
+  const { colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
   const [inputHours, setInputHours] = useState(String(hours));
   const { keyboardHeight } = useKeyboardHeight();
@@ -26,15 +29,15 @@ export default function SleepWidget({
   };
 
   return (
-    <View style={styles.card}>
+    <GlassSurface borderRadius={20} style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
           <View style={[styles.iconCircle, { backgroundColor: '#EDE9FE' }]}>
             <MaterialIcons name="bedtime" size={22} color="#7C4DFF" />
           </View>
           <View>
-            <Text style={styles.title}>Sleep & Recovery</Text>
-            <Text style={styles.subtitle}>Circadian rhythm & metabolic restoration</Text>
+            <Text style={[styles.title, { color: colors.textMain }]}>Sleep & Recovery</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>Circadian rhythm & metabolic restoration</Text>
           </View>
         </View>
 
@@ -54,10 +57,10 @@ export default function SleepWidget({
       <View style={styles.contentRow}>
         <View style={styles.infoCol}>
           <View style={styles.hoursRow}>
-            <Text style={styles.hoursText}>{hours}</Text>
+            <Text style={[styles.hoursText, { color: colors.textMain }]}>{hours}</Text>
             <Text style={styles.hoursUnit}>hrs</Text>
           </View>
-          <Text style={styles.targetNote}>of {targetHours} hrs target</Text>
+          <Text style={[styles.targetNote, { color: colors.textMuted }]}>of {targetHours} hrs target</Text>
 
           <View style={styles.qualityPill}>
             <MaterialIcons name="auto-awesome" size={12} color="#7C4DFF" />
@@ -111,9 +114,11 @@ export default function SleepWidget({
           </View>
         </View>
       </Modal>
-    </View>
+    </GlassSurface>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   card: {

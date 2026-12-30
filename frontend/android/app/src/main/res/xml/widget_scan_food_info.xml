@@ -10,4 +10,3 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/widget_scan_food_desc" />
-

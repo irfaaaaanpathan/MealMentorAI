@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import GlassSurface from '../GlassSurface';
+import { useTheme } from '../../context/ThemeContext';
+import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 export default function StepsWidget({
@@ -11,18 +13,19 @@ export default function StepsWidget({
   caloriesBurned = 0,
   onAddSteps,
 }) {
+  const { colors } = useTheme();
   const progress = Math.min(1, steps / Math.max(1, targetSteps));
 
   return (
-    <View style={styles.card}>
+    <GlassSurface borderRadius={20} style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
           <View style={[styles.iconCircle, { backgroundColor: '#DCFCE7' }]}>
             <MaterialIcons name="directions-walk" size={22} color="#10B981" />
           </View>
           <View>
-            <Text style={styles.title}>Steps & Activity</Text>
-            <Text style={styles.subtitle}>Daily metabolic motion target</Text>
+            <Text style={[styles.title, { color: colors.textMain }]}>Steps & Activity</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>Daily metabolic motion target</Text>
           </View>
         </View>
 
@@ -39,8 +42,8 @@ export default function StepsWidget({
       {/* Main Steps Display */}
       <View style={styles.metricRow}>
         <View>
-          <Text style={styles.stepNumber}>{steps.toLocaleString()}</Text>
-          <Text style={styles.stepTarget}>of {targetSteps.toLocaleString()} daily steps</Text>
+          <Text style={[styles.stepNumber, { color: colors.textMain }]}>{steps.toLocaleString()}</Text>
+          <Text style={[styles.stepTarget, { color: colors.textMuted }]}>of {targetSteps.toLocaleString()} daily steps</Text>
         </View>
         <View style={styles.percentPill}>
           <Text style={styles.percentText}>{Math.round(progress * 100)}%</Text>
@@ -66,9 +69,11 @@ export default function StepsWidget({
           <Text style={styles.subStatValue}>{caloriesBurned} kcal</Text>
         </View>
       </View>
-    </View>
+    </GlassSurface>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   card: {

@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import GlassSurface from '../GlassSurface';
+import { useTheme } from '../../context/ThemeContext';
+import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 export default function HydrationWidget({
@@ -10,28 +12,29 @@ export default function HydrationWidget({
   mlPerGlass = 250,
   onUpdateWater,
 }) {
+  const { colors } = useTheme();
   const currentMl = waterGlasses * mlPerGlass;
   const targetMl = targetGlasses * mlPerGlass;
   const progress = Math.min(1, waterGlasses / Math.max(1, targetGlasses));
 
   return (
-    <View style={styles.card}>
+    <GlassSurface borderRadius={20} style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
           <View style={[styles.iconCircle, { backgroundColor: '#E0F2FE' }]}>
             <MaterialIcons name="local-drink" size={22} color="#0284C7" />
           </View>
           <View>
-            <Text style={styles.title}>Hydration</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: colors.textMain }]}>Hydration</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
               {currentMl.toLocaleString()} ml of {targetMl.toLocaleString()} ml target
             </Text>
           </View>
         </View>
 
-        <View style={styles.countBadge}>
+        <View style={[styles.countBadge, { backgroundColor: colors.surfaceContainerLow }]}>
           <Text style={styles.countNumber}>{waterGlasses}</Text>
-          <Text style={styles.countTotal}>/{targetGlasses} glasses</Text>
+          <Text style={[styles.countTotal, { color: colors.textMuted }]}>/{targetGlasses} glasses</Text>
         </View>
       </View>
 
@@ -83,9 +86,11 @@ export default function HydrationWidget({
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+    </GlassSurface>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   card: {

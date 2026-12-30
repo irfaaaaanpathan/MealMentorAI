@@ -17,7 +17,9 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import trackerRoutes from './routes/trackerRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import releasesRoutes from './routes/releasesRoutes.js';
 import { serveAdminDashboard } from './controllers/adminController.js';
+import { serveDownloadsPortal } from './controllers/releasesController.js';
 import * as MealModel from './models/mealModel.js';
 import { ensureSchema } from './database/ensureSchema.js';
 
@@ -103,7 +105,9 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/trackers', trackerRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/releases', releasesRoutes);
 app.get('/admin', serveAdminDashboard);
+app.get('/downloads', serveDownloadsPortal);
 
 // --- AI Routes (kept for backward compatibility with existing frontend) ---
 
@@ -291,6 +295,8 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`    GET  /api/analytics/score`);
   console.log(`    GET  /api/notifications`);
   console.log(`    GET  /admin`);
+  console.log(`    GET  /downloads`);
+  console.log(`    GET  /api/releases`);
   console.log(`    POST /api/ai/chat`);
   console.log(`    POST /api/ai/analyze-food`);
   console.log(`    POST /api/ai/analyze-lab`);

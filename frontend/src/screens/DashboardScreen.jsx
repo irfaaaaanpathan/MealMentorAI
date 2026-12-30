@@ -9,8 +9,10 @@ import {
   Image,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors as baseColors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { useTheme } from '../context/ThemeContext';
+import GlassSurface from '../components/GlassSurface';
 import CircularProgress from '../components/CircularProgress';
 import AiInsightCard from '../components/AiInsightCard';
 import MealCard from '../components/MealCard';
@@ -53,6 +55,7 @@ export default function DashboardScreen({
 }) {
   const [selectedMeal, setSelectedMeal] = useState(null);
   const [showManageTrackers, setShowManageTrackers] = useState(false);
+  const { colors, isDark, isGlass } = useTheme();
 
   // Read genuine steps walked today from device hardware pedometer sensor
   useEffect(() => {
@@ -222,55 +225,55 @@ export default function DashboardScreen({
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: isGlass ? 'transparent' : colors.background }]}
       contentContainerStyle={styles.contentContainer}
       showsVerticalScrollIndicator={false}
     >
       {/* Personalized Welcome Banner */}
-      <View style={styles.welcomeBanner}>
+      <GlassSurface borderRadius={20} style={styles.welcomeBanner}>
         <Image
           source={require('../../assets/app-logo.png')}
           style={{ width: 44, height: 44, borderRadius: 14, marginRight: 12 }}
           resizeMode="contain"
         />
         <View style={styles.welcomeTextCol}>
-          <Text style={styles.welcomeGreeting}>Namaste, {firstName}!</Text>
+          <Text style={[styles.welcomeGreeting, { color: colors.primary }]}>Namaste, {firstName}!</Text>
           <TouchableOpacity
-            style={styles.goalPill}
+            style={[styles.goalPill, { backgroundColor: colors.mintLight }]}
             onPress={onEditGoals}
             activeOpacity={0.7}
           >
             <MaterialIcons name="verified" size={13} color={colors.primary} />
-            <Text style={styles.goalPillText} numberOfLines={1}>
+            <Text style={[styles.goalPillText, { color: colors.primary }]} numberOfLines={1}>
               {activeGoal}
             </Text>
             <MaterialIcons name="edit" size={11} color={colors.primary} style={{ marginLeft: 3 }} />
           </TouchableOpacity>
         </View>
         <TouchableOpacity
-          style={styles.quickScanBtn}
+          style={[styles.quickScanBtn, { backgroundColor: colors.primaryContainer }]}
           onPress={onNavigateToScan}
           activeOpacity={0.85}
         >
-          <MaterialIcons name="camera-alt" size={16} color={colors.onPrimary} />
+          <MaterialIcons name="camera-alt" size={16} color="#FFFFFF" />
           <Text style={styles.quickScanText}>Scan Meal</Text>
         </TouchableOpacity>
-      </View>
+      </GlassSurface>
 
       {/* Daily Overview Section */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Daily Overview</Text>
+        <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>Daily Overview</Text>
 
         <View style={styles.macroGrid}>
           {/* Main Calorie Card (Full Width) */}
-          <View style={styles.calorieCard}>
+          <GlassSurface borderRadius={20} style={styles.calorieCard}>
             <View style={styles.calorieTextContainer}>
-              <Text style={styles.macroLabel}>CALORIES</Text>
+              <Text style={[styles.macroLabel, { color: colors.onSurfaceVariant }]}>CALORIES</Text>
               <View style={styles.calorieRow}>
-                <Text style={styles.calorieMainNumber}>{currentCalories.toLocaleString()}</Text>
-                <Text style={styles.calorieTarget}>/ {targetCalories.toLocaleString()} kcal</Text>
+                <Text style={[styles.calorieMainNumber, { color: colors.primary }]}>{currentCalories.toLocaleString()}</Text>
+                <Text style={[styles.calorieTarget, { color: colors.onSurfaceVariant }]}>/ {targetCalories.toLocaleString()} kcal</Text>
               </View>
-              <Text style={styles.calorieRemaining}>
+              <Text style={[styles.calorieRemaining, { color: isDark ? '#FBBF24' : colors.secondary }]}>
                 {remainingCalories === 0 ? 'Daily target achieved' : `${remainingCalories} kcal remaining`}
               </Text>
             </View>
@@ -280,64 +283,60 @@ export default function DashboardScreen({
               strokeWidth={9}
               progress={Math.min(1, currentCalories / Math.max(1, targetCalories))}
               color={colors.chartCalories}
-              backgroundColor={colors.surfaceContainerHigh}
             >
               <MaterialIcons name="local-fire-department" size={28} color={colors.chartCalories} />
             </CircularProgress>
-          </View>
+          </GlassSurface>
 
           {/* Sub Macros Row: Protein, Carbs, Fat */}
           <View style={styles.subMacroRow}>
             {/* Protein Card */}
-            <View style={styles.subMacroCard}>
-              <Text style={styles.macroLabel}>PROTEIN</Text>
+            <GlassSurface borderRadius={18} style={styles.subMacroCard}>
+              <Text style={[styles.macroLabel, { color: colors.onSurfaceVariant }]}>PROTEIN</Text>
               <View style={styles.progressSpacing}>
                 <CircularProgress
                   size={56}
                   strokeWidth={6}
                   progress={Math.min(1, currentProtein / Math.max(1, targetProtein))}
                   color={colors.chartProtein}
-                  backgroundColor={colors.surfaceContainerHigh}
                 />
               </View>
-              <Text style={styles.macroValue}>
-                {currentProtein}<Text style={styles.macroTotal}>/{targetProtein}g</Text>
+              <Text style={[styles.macroValue, { color: colors.onSurface }]}>
+                {currentProtein}<Text style={[styles.macroTotal, { color: colors.onSurfaceVariant }]}>/{targetProtein}g</Text>
               </Text>
-            </View>
+            </GlassSurface>
 
             {/* Carbs Card */}
-            <View style={styles.subMacroCard}>
-              <Text style={styles.macroLabel}>CARBS</Text>
+            <GlassSurface borderRadius={18} style={styles.subMacroCard}>
+              <Text style={[styles.macroLabel, { color: colors.onSurfaceVariant }]}>CARBS</Text>
               <View style={styles.progressSpacing}>
                 <CircularProgress
                   size={56}
                   strokeWidth={6}
                   progress={Math.min(1, currentCarbs / Math.max(1, targetCarbs))}
                   color={colors.chartCarbs}
-                  backgroundColor={colors.surfaceContainerHigh}
                 />
               </View>
-              <Text style={styles.macroValue}>
-                {currentCarbs}<Text style={styles.macroTotal}>/{targetCarbs}g</Text>
+              <Text style={[styles.macroValue, { color: colors.onSurface }]}>
+                {currentCarbs}<Text style={[styles.macroTotal, { color: colors.onSurfaceVariant }]}>/{targetCarbs}g</Text>
               </Text>
-            </View>
+            </GlassSurface>
 
             {/* Fat Card */}
-            <View style={styles.subMacroCard}>
-              <Text style={styles.macroLabel}>HEALTHY FAT</Text>
+            <GlassSurface borderRadius={18} style={styles.subMacroCard}>
+              <Text style={[styles.macroLabel, { color: colors.onSurfaceVariant }]}>HEALTHY FAT</Text>
               <View style={styles.progressSpacing}>
                 <CircularProgress
                   size={56}
                   strokeWidth={6}
                   progress={Math.min(1, currentFat / Math.max(1, targetFat))}
                   color={colors.chartFat}
-                  backgroundColor={colors.surfaceContainerHigh}
                 />
               </View>
-              <Text style={styles.macroValue}>
-                {currentFat}<Text style={styles.macroTotal}>/{targetFat}g</Text>
+              <Text style={[styles.macroValue, { color: colors.onSurface }]}>
+                {currentFat}<Text style={[styles.macroTotal, { color: colors.onSurfaceVariant }]}>/{targetFat}g</Text>
               </Text>
-            </View>
+            </GlassSurface>
           </View>
         </View>
       </View>
@@ -346,16 +345,16 @@ export default function DashboardScreen({
       <View style={styles.section}>
         <View style={styles.sectionHeaderRow}>
           <View>
-            <Text style={styles.sectionTitle}>Daily Trackers</Text>
-            <Text style={styles.sectionSub}>Customizable health & habit widgets</Text>
+            <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>Daily Trackers</Text>
+            <Text style={[styles.sectionSub, { color: colors.textMuted }]}>Customizable health & habit widgets</Text>
           </View>
           <TouchableOpacity
-            style={styles.customizeTrackersBtn}
+            style={[styles.customizeTrackersBtn, { backgroundColor: colors.mintLight }]}
             onPress={() => setShowManageTrackers(true)}
             activeOpacity={0.7}
           >
             <MaterialIcons name="tune" size={16} color={colors.primary} />
-            <Text style={styles.customizeTrackersText}>Customize</Text>
+            <Text style={[styles.customizeTrackersText, { color: colors.primary }]}>Customize</Text>
           </TouchableOpacity>
         </View>
 
@@ -473,13 +472,13 @@ export default function DashboardScreen({
       {/* Today's Real Logs Section */}
       <View style={styles.section}>
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Today's Logged Meals ({todayMeals.length})</Text>
+          <Text style={[styles.sectionTitle, { color: colors.onSurface }]}>Today's Logged Meals ({todayMeals.length})</Text>
           <TouchableOpacity
             style={styles.addMealButton}
             onPress={onNavigateToScan}
             activeOpacity={0.7}
           >
-            <Text style={styles.addMealText}>Add Meal</Text>
+            <Text style={[styles.addMealText, { color: colors.primary }]}>Add Meal</Text>
             <MaterialIcons name="add" size={18} color={colors.primary} />
           </TouchableOpacity>
         </View>
@@ -502,13 +501,14 @@ export default function DashboardScreen({
 
         {/* Empty State / Add Meal Prompt */}
         <TouchableOpacity
-          style={styles.emptyMealSlot}
           onPress={onNavigateToScan}
           activeOpacity={0.8}
         >
-          <MaterialIcons name="restaurant" size={24} color={colors.primary} />
-          <Text style={styles.emptyMealText}>Log another meal or snack</Text>
-          <Text style={styles.emptyMealSubtext}>Tap to take a photo, scan a plate, or choose from gallery</Text>
+          <GlassSurface borderRadius={18} style={styles.emptyMealSlot}>
+            <MaterialIcons name="restaurant" size={24} color={colors.primary} />
+            <Text style={[styles.emptyMealText, { color: colors.primary }]}>Log another meal or snack</Text>
+            <Text style={[styles.emptyMealSubtext, { color: colors.textMuted }]}>Tap to take a photo, scan a plate, or choose from gallery</Text>
+          </GlassSurface>
         </TouchableOpacity>
       </View>
 
@@ -523,6 +523,8 @@ export default function DashboardScreen({
     </ScrollView>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   container: {

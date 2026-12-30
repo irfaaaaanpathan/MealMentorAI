@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, StatusBar, Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import GlassSurface from './GlassSurface';
+import { useTheme } from '../context/ThemeContext';
+import { colors as baseColors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 export default function TopAppBar({
@@ -11,14 +13,23 @@ export default function TopAppBar({
   onNotificationPress,
   onProfilePress,
 }) {
+  const { colors, isGlass, isDark } = useTheme();
   const userInitial = (currentUser?.name?.[0] || currentUser?.email?.[0] || 'U').toUpperCase();
 
   return (
-    <View style={styles.headerContainer}>
+    <GlassSurface
+      borderRadius={0}
+      tintColor={isGlass ? colors.topBarBackground : undefined}
+      style={[
+        styles.headerContainer,
+        !isGlass && { backgroundColor: colors.topBarBackground },
+        isDark && { borderBottomWidth: 1, borderBottomColor: colors.cardBorder },
+      ]}
+    >
       <View style={styles.contentRow}>
         {/* User Profile Avatar */}
         <TouchableOpacity
-          style={styles.avatarButton}
+          style={[styles.avatarButton, { backgroundColor: colors.primary }]}
           onPress={onProfilePress}
           activeOpacity={0.8}
         >
@@ -28,25 +39,25 @@ export default function TopAppBar({
               style={styles.avatarImage}
             />
           ) : (
-            <View style={styles.avatarFallback}>
+            <View style={[styles.avatarFallback, { backgroundColor: colors.primary }]}>
               <Text style={styles.avatarFallbackText}>{userInitial}</Text>
             </View>
           )}
-          <View style={styles.onlineBadge} />
+          <View style={[styles.onlineBadge, { borderColor: colors.surface }]} />
         </TouchableOpacity>
 
         {/* Brand Title */}
-        <Text style={styles.brandTitle}>{title}</Text>
+        <Text style={[styles.brandTitle, { color: colors.primary }]}>{title}</Text>
 
         {/* Notification Bell */}
         <TouchableOpacity
-          style={styles.iconButton}
+          style={[styles.iconButton, { backgroundColor: colors.surfaceContainerLow }]}
           onPress={onNotificationPress}
           activeOpacity={0.7}
         >
           <MaterialIcons name="notifications-none" size={24} color={colors.primary} />
           {unreadCount > 0 && (
-            <View style={styles.unreadBadge}>
+            <View style={[styles.unreadBadge, { backgroundColor: colors.primary }]}>
               <Text style={styles.unreadBadgeText}>
                 {unreadCount > 9 ? '9+' : String(unreadCount)}
               </Text>
@@ -54,7 +65,7 @@ export default function TopAppBar({
           )}
         </TouchableOpacity>
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 

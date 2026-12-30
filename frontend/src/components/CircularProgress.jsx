@@ -1,16 +1,19 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { colors } from '../theme/colors';
+import { useTheme } from '../context/ThemeContext';
 
 export default function CircularProgress({
   size = 72,
   strokeWidth = 6,
   progress = 0.69,
-  color = colors.chartCalories,
-  backgroundColor = colors.surfaceContainerHigh,
+  color,
+  backgroundColor,
   children,
 }) {
+  const { colors } = useTheme();
+  const activeColor = color || colors.chartCalories;
+  const trackColor = backgroundColor || colors.ringTrack || colors.surfaceContainerHigh;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - Math.min(Math.max(progress, 0), 1) * circumference;
@@ -23,7 +26,7 @@ export default function CircularProgress({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={backgroundColor}
+          stroke={trackColor}
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -32,7 +35,7 @@ export default function CircularProgress({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={color}
+          stroke={activeColor}
           strokeWidth={strokeWidth}
           strokeDasharray={`${circumference} ${circumference}`}
           strokeDashoffset={strokeDashoffset}

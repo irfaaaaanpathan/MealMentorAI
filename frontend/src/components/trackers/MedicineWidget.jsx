@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import GlassSurface from '../GlassSurface';
+import { useTheme } from '../../context/ThemeContext';
+import { colors as baseColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 
@@ -14,6 +16,7 @@ export default function MedicineWidget({
   onToggleMedicine,
   onAddMedicine,
 }) {
+  const { colors } = useTheme();
   const [modalVisible, setModalVisible] = useState(false);
   const [medName, setMedName] = useState('');
   const [medTime, setMedTime] = useState('08:00 AM');
@@ -36,15 +39,15 @@ export default function MedicineWidget({
   };
 
   return (
-    <View style={styles.card}>
+    <GlassSurface borderRadius={20} style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.titleGroup}>
           <View style={[styles.iconCircle, { backgroundColor: '#FCE7F3' }]}>
             <MaterialIcons name="medication" size={22} color="#EC4899" />
           </View>
           <View>
-            <Text style={styles.title}>Medicine & Supplements</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: colors.textMain }]}>Medicine & Supplements</Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
               {takenCount} of {totalCount} completed today
             </Text>
           </View>
@@ -126,9 +129,11 @@ export default function MedicineWidget({
           </View>
         </View>
       </Modal>
-    </View>
+    </GlassSurface>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   card: {

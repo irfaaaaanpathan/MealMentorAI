@@ -14,8 +14,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors } from '../theme/colors';
+import { colors as baseColors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { useTheme, THEME_MODES, GLASS_LEVEL_PRESETS } from '../context/ThemeContext';
+import GlassSurface, { isNativeLiquidGlassSupported } from '../components/GlassSurface';
 import { saveUserProfile } from '../services/firestoreService';
 import { connectPlatformHealthApp, isHealthAppConnected } from '../services/healthSyncService';
 
@@ -34,6 +36,16 @@ export default function ProfileScreen({
   const [proactiveNudges, setProactiveNudges] = useState(true);
   const [healthConnected, setHealthConnected] = useState(false);
   const [isSyncingHealth, setIsSyncingHealth] = useState(false);
+  const {
+    colors,
+    themeMode,
+    isDark,
+    isGlass,
+    glassTransparency,
+    setThemeMode,
+    setGlassTransparency,
+  } = useTheme();
+  const nativeLiquidGlass = isNativeLiquidGlassSupported();
 
   useEffect(() => {
     isHealthAppConnected().then((connected) => setHealthConnected(connected)).catch(() => { });
@@ -140,27 +152,33 @@ export default function ProfileScreen({
 
   return (
     <ScrollView
-      contentContainerStyle={styles.scrollContainer}
+      contentContainerStyle={[
+        styles.scrollContainer,
+        { backgroundColor: isGlass ? 'transparent' : colors.background },
+      ]}
       showsVerticalScrollIndicator={false}
     >
       {/* Ambient Top Glow */}
-      <View style={styles.topAmbientGlow} />
+      {!isGlass && <View style={styles.topAmbientGlow} />}
 
       {/* Header Bar */}
       <View style={styles.headerRow}>
-        <Text style={styles.headerTitle}>My Profile</Text>
+        <Text style={[styles.headerTitle, { color: colors.primary }]}>My Profile</Text>
         <TouchableOpacity
-          style={styles.editHeaderBtn}
+          style={[
+            styles.editHeaderBtn,
+            { backgroundColor: isGlass ? colors.surfaceCard : isDark ? colors.surfaceCard : '#FFFFFF' },
+          ]}
           onPress={onEditGoals}
           activeOpacity={0.7}
         >
           <MaterialIcons name="edit" size={18} color={colors.primary} />
-          <Text style={styles.editHeaderBtnText}>Edit</Text>
+          <Text style={[styles.editHeaderBtnText, { color: colors.primary }]}>Edit</Text>
         </TouchableOpacity>
       </View>
 
       {/* Profile Hero Card */}
-      <View style={styles.heroCard}>
+      <GlassSurface borderRadius={24} style={styles.heroCard}>
         <View style={styles.avatarRow}>
           <TouchableOpacity
             style={styles.avatarRing}
@@ -171,7 +189,7 @@ export default function ProfileScreen({
               <Image source={{ uri: profileImage }} style={styles.avatarImage} />
             ) : (
               <LinearGradient
-                colors={[colors.primary, '#10b981']}
+                colors={[baseColors.primary, '#10b981']}
                 style={styles.avatarGradient}
               >
                 <Text style={styles.avatarInitials}>
@@ -185,88 +203,234 @@ export default function ProfileScreen({
           </TouchableOpacity>
 
           <View style={styles.userInfoCol}>
-            <Text style={styles.userNameText}>{userName}</Text>
+            <Text style={[styles.userNameText, { color: colors.textMain }]}>{userName}</Text>
             <View style={styles.verifiedEmailRow}>
               <MaterialIcons name="verified" size={14} color={colors.primary} />
-              <Text style={styles.userEmailText} numberOfLines={1}>
+              <Text style={[styles.userEmailText, { color: colors.textMuted }]} numberOfLines={1}>
                 {userEmail}
               </Text>
             </View>
-            <View style={styles.memberPill}>
+            <View style={[styles.memberPill, { backgroundColor: colors.mintLight }]}>
               <MaterialIcons name="auto-awesome" size={12} color={colors.primary} />
-              <Text style={styles.memberPillText}>Clinical Care Member • Pro</Text>
+              <Text style={[styles.memberPillText, { color: colors.primary }]}>Clinical Care Member • Pro</Text>
             </View>
           </View>
         </View>
 
         {/* 4-Stat Biometric Micro-Pill Matrix */}
         <View style={styles.biometricGrid}>
-          <View style={styles.bioChip}>
-            <Text style={styles.bioChipLabel}>AGE</Text>
-            <Text style={styles.bioChipValue}>{age} yrs</Text>
+          <View style={[styles.bioChip, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.bioChipLabel, { color: colors.textMuted }]}>AGE</Text>
+            <Text style={[styles.bioChipValue, { color: colors.textMain }]}>{age} yrs</Text>
           </View>
-          <View style={styles.bioChip}>
-            <Text style={styles.bioChipLabel}>HEIGHT</Text>
-            <Text style={styles.bioChipValue}>{height} cm</Text>
+          <View style={[styles.bioChip, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.bioChipLabel, { color: colors.textMuted }]}>HEIGHT</Text>
+            <Text style={[styles.bioChipValue, { color: colors.textMain }]}>{height} cm</Text>
           </View>
-          <View style={styles.bioChip}>
-            <Text style={styles.bioChipLabel}>WEIGHT</Text>
-            <Text style={styles.bioChipValue}>{weight} kg</Text>
+          <View style={[styles.bioChip, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.bioChipLabel, { color: colors.textMuted }]}>WEIGHT</Text>
+            <Text style={[styles.bioChipValue, { color: colors.textMain }]}>{weight} kg</Text>
           </View>
-          <View style={styles.bioChip}>
-            <Text style={styles.bioChipLabel}>BMI</Text>
-            <Text style={styles.bioChipValue}>
-              {bmi} <Text style={styles.bmiStatusText}>({bmiCategory})</Text>
+          <View style={[styles.bioChip, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.bioChipLabel, { color: colors.textMuted }]}>BMI</Text>
+            <Text style={[styles.bioChipValue, { color: colors.textMain }]}>
+              {bmi} <Text style={[styles.bmiStatusText, { color: colors.primary }]}>({bmiCategory})</Text>
             </Text>
           </View>
         </View>
-      </View>
+      </GlassSurface>
 
       {/* 2 Dedicated Hub Bars: Medical Lab Reports & Nutrition Analytics */}
       <View style={styles.hubBarsSection}>
         <TouchableOpacity
-          style={styles.hubBar}
           onPress={onNavigateToReports}
           activeOpacity={0.8}
         >
-          {/* Small Top-Right Corner Recommended Badge */}
-          <View style={styles.recommendedCornerBadge}>
-            <MaterialIcons name="verified" size={10} color="#005C55" />
-            <Text style={styles.recommendedCornerBadgeText}>RECOMMENDED</Text>
-          </View>
+          <GlassSurface borderRadius={20} style={styles.hubBar}>
+            {/* Small Top-Right Corner Recommended Badge */}
+            <View style={styles.recommendedCornerBadge}>
+              <MaterialIcons name="verified" size={10} color="#005C55" />
+              <Text style={styles.recommendedCornerBadgeText}>RECOMMENDED</Text>
+            </View>
 
-          <View style={[styles.hubIconCircle, { backgroundColor: 'rgba(15, 118, 110, 0.12)' }]}>
-            <MaterialIcons name="biotech" size={24} color={colors.primary} />
-          </View>
-          <View style={styles.hubBarContent}>
-            <Text style={styles.hubBarTitle}>Medical Lab Reports</Text>
-            <Text style={styles.hubBarSubtitle}>
-              Upload & inspect latest blood test PDF and clinical markers
-            </Text>
-          </View>
-          <MaterialIcons name="chevron-right" size={24} color={colors.textSecondary} />
+            <View style={[styles.hubIconCircle, { backgroundColor: 'rgba(15, 118, 110, 0.12)' }]}>
+              <MaterialIcons name="biotech" size={24} color={colors.primary} />
+            </View>
+            <View style={styles.hubBarContent}>
+              <Text style={[styles.hubBarTitle, { color: colors.textMain }]}>Medical Lab Reports</Text>
+              <Text style={[styles.hubBarSubtitle, { color: colors.textMuted }]}>
+                Upload & inspect latest blood test PDF and clinical markers
+              </Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={24} color={colors.textMuted} />
+          </GlassSurface>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.hubBar}
           onPress={onNavigateToAnalytics}
           activeOpacity={0.8}
         >
-          <View style={[styles.hubIconCircle, { backgroundColor: 'rgba(14, 165, 233, 0.12)' }]}>
-            <MaterialIcons name="insights" size={24} color={colors.chartProtein} />
-          </View>
-          <View style={styles.hubBarContent}>
-            <Text style={styles.hubBarTitle}>Nutrition Analytics & Trends</Text>
-            <Text style={styles.hubBarSubtitle}>
-              7-day calorie adherence, macro splits & nutrient coverage
-            </Text>
-          </View>
-          <MaterialIcons name="chevron-right" size={24} color={colors.textSecondary} />
+          <GlassSurface borderRadius={20} style={styles.hubBar}>
+            <View style={[styles.hubIconCircle, { backgroundColor: 'rgba(14, 165, 233, 0.12)' }]}>
+              <MaterialIcons name="insights" size={24} color={colors.chartProtein} />
+            </View>
+            <View style={styles.hubBarContent}>
+              <Text style={[styles.hubBarTitle, { color: colors.textMain }]}>Nutrition Analytics & Trends</Text>
+              <Text style={[styles.hubBarSubtitle, { color: colors.textMuted }]}>
+                7-day calorie adherence, macro splits & nutrient coverage
+              </Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={24} color={colors.textMuted} />
+          </GlassSurface>
         </TouchableOpacity>
       </View>
 
+      {/* Appearance & iOS Liquid Glass Settings Card */}
+      <GlassSurface borderRadius={22} style={styles.sectionCard}>
+        <View style={styles.sectionHeaderRow}>
+          <View style={styles.sectionTitleLeft}>
+            <MaterialIcons name="palette" size={20} color={colors.primary} />
+            <Text style={[styles.sectionTitle, { color: colors.textMain }]}>Appearance & Liquid Glass</Text>
+          </View>
+          <View style={[styles.activeProtocolBadge, { backgroundColor: colors.mintLight }]}>
+            <Text style={[styles.activeProtocolText, { color: colors.primary }]}>
+              {themeMode === 'glass'
+                ? `Glass • ${glassTransparency}%`
+                : themeMode === 'dark'
+                  ? 'Dark Mode'
+                  : 'Light Mode'}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={[styles.themeHintText, { color: colors.textMuted }]}>
+          Switch between Clinical Light, Low-Glare Dark, or Apple-inspired Liquid Glass surfaces.
+        </Text>
+
+        {/* 3 Mode Selector Cards */}
+        <View style={styles.themeModesRow}>
+          {THEME_MODES.map((m) => {
+            const active = themeMode === m.id;
+            return (
+              <TouchableOpacity
+                key={m.id}
+                style={[
+                  styles.themeModePill,
+                  {
+                    backgroundColor: active ? colors.primaryContainer : colors.surfaceContainerLow,
+                    borderColor: active ? colors.primary : colors.cardBorder,
+                  },
+                ]}
+                onPress={() => setThemeMode(m.id)}
+                activeOpacity={0.85}
+              >
+                <MaterialIcons
+                  name={m.icon}
+                  size={20}
+                  color={active ? '#FFFFFF' : colors.primary}
+                />
+                <Text
+                  style={[
+                    styles.themeModeLabel,
+                    { color: active ? '#FFFFFF' : colors.textMain },
+                  ]}
+                >
+                  {m.label}
+                </Text>
+                <Text
+                  style={[
+                    styles.themeModeSub,
+                    { color: active ? 'rgba(255,255,255,0.85)' : colors.textMuted },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {m.subtitle}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Glass Transparency Level Controls (visible when Liquid Glass mode selected) */}
+        {isGlass && (
+          <View style={[styles.glassControlBox, { backgroundColor: colors.surfaceContainerLow }]}>
+            <View style={styles.glassControlTopRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.glassControlTitle, { color: colors.textMain }]}>
+                  Glass Transparency Level
+                </Text>
+                <Text style={[styles.glassControlSub, { color: colors.textMuted }]}>
+                  {nativeLiquidGlass
+                    ? 'iOS 26 Native UIGlassEffect Active'
+                    : Platform.OS === 'ios'
+                      ? 'Apple Frosted BlurView Active'
+                      : 'Cross-platform Frosted BlurView Active'}
+                </Text>
+              </View>
+              <View style={styles.stepperRow}>
+                <TouchableOpacity
+                  style={[styles.stepBtn, { backgroundColor: colors.mintLight }]}
+                  onPress={() => setGlassTransparency(glassTransparency - 5)}
+                  activeOpacity={0.75}
+                >
+                  <MaterialIcons name="remove" size={16} color={colors.primary} />
+                </TouchableOpacity>
+                <Text style={[styles.stepValText, { color: colors.primary }]}>
+                  {glassTransparency}%
+                </Text>
+                <TouchableOpacity
+                  style={[styles.stepBtn, { backgroundColor: colors.mintLight }]}
+                  onPress={() => setGlassTransparency(glassTransparency + 5)}
+                  activeOpacity={0.75}
+                >
+                  <MaterialIcons name="add" size={16} color={colors.primary} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Quick Transparency Presets */}
+            <View style={styles.glassPresetsRow}>
+              {GLASS_LEVEL_PRESETS.map((preset) => {
+                const selected = Math.abs(glassTransparency - preset.value) <= 5;
+                return (
+                  <TouchableOpacity
+                    key={preset.value}
+                    style={[
+                      styles.glassPresetBtn,
+                      {
+                        backgroundColor: selected ? colors.primaryContainer : colors.surfaceCard,
+                        borderColor: selected ? colors.primary : colors.cardBorder,
+                      },
+                    ]}
+                    onPress={() => setGlassTransparency(preset.value)}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      style={[
+                        styles.glassPresetPct,
+                        { color: selected ? '#FFFFFF' : colors.primary },
+                      ]}
+                    >
+                      {preset.value}%
+                    </Text>
+                    <Text
+                      style={[
+                        styles.glassPresetName,
+                        { color: selected ? 'rgba(255,255,255,0.9)' : colors.textMuted },
+                      ]}
+                    >
+                      {preset.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
+      </GlassSurface>
+
       {/* Health Baseline & Clinical Focus Card */}
-      <View style={styles.sectionCard}>
+      <GlassSurface borderRadius={22} style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleLeft}>
             <MaterialIcons name="track-changes" size={20} color={colors.primary} />
@@ -303,27 +467,27 @@ export default function ProfileScreen({
         </View>
 
         <View style={styles.macroSplitRow}>
-          <View style={styles.macroSplitPill}>
-            <Text style={styles.macroSplitNum}>{calories}</Text>
-            <Text style={styles.macroSplitUnit}>kcal / day</Text>
+          <View style={[styles.macroSplitPill, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.macroSplitNum, { color: colors.textMain }]}>{calories}</Text>
+            <Text style={[styles.macroSplitUnit, { color: colors.textMuted }]}>kcal / day</Text>
           </View>
-          <View style={styles.macroSplitPill}>
-            <Text style={styles.macroSplitNum}>{protein}g</Text>
-            <Text style={styles.macroSplitUnit}>Protein</Text>
+          <View style={[styles.macroSplitPill, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.macroSplitNum, { color: colors.textMain }]}>{protein}g</Text>
+            <Text style={[styles.macroSplitUnit, { color: colors.textMuted }]}>Protein</Text>
           </View>
-          <View style={styles.macroSplitPill}>
-            <Text style={styles.macroSplitNum}>{carbs}g</Text>
-            <Text style={styles.macroSplitUnit}>Carbs (Low GI)</Text>
+          <View style={[styles.macroSplitPill, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.macroSplitNum, { color: colors.textMain }]}>{carbs}g</Text>
+            <Text style={[styles.macroSplitUnit, { color: colors.textMuted }]}>Carbs (Low GI)</Text>
           </View>
-          <View style={styles.macroSplitPill}>
-            <Text style={styles.macroSplitNum}>{fats}g</Text>
-            <Text style={styles.macroSplitUnit}>Fats</Text>
+          <View style={[styles.macroSplitPill, { backgroundColor: colors.surfaceContainerLow }]}>
+            <Text style={[styles.macroSplitNum, { color: colors.textMain }]}>{fats}g</Text>
+            <Text style={[styles.macroSplitUnit, { color: colors.textMuted }]}>Fats</Text>
           </View>
         </View>
-      </View>
+      </GlassSurface>
 
       {/* Connected Health & Biomarkers Card */}
-      <View style={styles.sectionCard}>
+      <GlassSurface borderRadius={22} style={styles.sectionCard}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleLeft}>
             <MaterialIcons name="biotech" size={20} color={colors.primary} />
@@ -411,20 +575,20 @@ export default function ProfileScreen({
           <View style={styles.integrationItem}>
             <View style={styles.onlineDot} />
             <MaterialIcons name="favorite" size={16} color="#E11D48" />
-            <Text style={styles.integrationLabel}>
+            <Text style={[styles.integrationLabel, { color: colors.textMain }]}>
               {Platform.OS === 'ios' ? 'Apple HealthKit' : 'Google Health Connect'}
             </Text>
           </View>
           <View style={styles.integrationItem}>
             <View style={styles.onlineDot} />
             <MaterialIcons name="cloud-done" size={16} color={colors.primary} />
-            <Text style={styles.integrationLabel}>Azure Cloud Vault</Text>
+            <Text style={[styles.integrationLabel, { color: colors.textMain }]}>Azure Cloud Vault</Text>
           </View>
         </View>
-      </View>
+      </GlassSurface>
 
       {/* Clinical Settings & Notifications Card */}
-      <View style={styles.sectionCard}>
+      <GlassSurface borderRadius={22} style={styles.sectionCard}>
         <View style={styles.sectionTitleLeft}>
           <MaterialIcons name="tune" size={20} color={colors.primary} />
           <Text style={styles.sectionTitle}>Clinical Alerts & AI Settings</Text>
@@ -478,7 +642,7 @@ export default function ProfileScreen({
             thumbColor="#FFFFFF"
           />
         </View>
-      </View>
+      </GlassSurface>
 
       {/* Actions Section */}
       <View style={styles.actionSection}>
@@ -521,6 +685,8 @@ export default function ProfileScreen({
     </ScrollView>
   );
 }
+
+const colors = baseColors;
 
 const styles = StyleSheet.create({
   scrollContainer: {
@@ -1136,5 +1302,93 @@ const styles = StyleSheet.create({
     ...typography.bodySm,
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  themeHintText: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 12,
+  },
+  themeModesRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  themeModePill: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  themeModeLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  themeModeSub: {
+    fontSize: 10,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  glassControlBox: {
+    marginTop: 14,
+    borderRadius: 16,
+    padding: 12,
+  },
+  glassControlTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 10,
+  },
+  glassControlTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  glassControlSub: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stepBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepValText: {
+    fontSize: 14,
+    fontWeight: '800',
+    minWidth: 40,
+    textAlign: 'center',
+  },
+  glassPresetsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  glassPresetBtn: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+  },
+  glassPresetPct: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  glassPresetName: {
+    fontSize: 10,
+    fontWeight: '600',
+    marginTop: 1,
   },
 });

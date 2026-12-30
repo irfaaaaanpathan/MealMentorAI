@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import GlassSurface from './GlassSurface';
+import { useTheme } from '../context/ThemeContext';
+import { colors as baseColors } from '../theme/colors';
 import { typography } from '../theme/typography';
 
 export default function AiInsightCard({
@@ -11,34 +13,51 @@ export default function AiInsightCard({
   actionText = 'View Snack Options',
   onActionPress,
 }) {
+  const { colors, isDark, isGlass, glassFillOpacity } = useTheme();
+  const cardBg = isDark
+    ? '#112523'
+    : isGlass
+      ? `rgba(240, 253, 244, ${Math.min(0.84, glassFillOpacity + 0.08).toFixed(2)})`
+      : '#F0FDF4';
+
   return (
-    <View style={styles.card}>
+    <GlassSurface
+      borderRadius={20}
+      tintColor={isGlass ? cardBg : undefined}
+      style={[
+        styles.card,
+        !isGlass && { backgroundColor: cardBg },
+      ]}
+    >
       <View style={styles.headerRow}>
         <View style={styles.iconCircle}>
-          <MaterialIcons name="lightbulb" size={20} color={colors.onPrimary} />
+          <MaterialIcons name="lightbulb" size={20} color="#FFFFFF" />
         </View>
         <View style={styles.titleArea}>
           <View style={styles.titleBadgeRow}>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text>
             <View style={styles.pillBadge}>
               <Text style={styles.pillText}>{badge}</Text>
             </View>
           </View>
-          <Text style={styles.message}>{message}</Text>
+          <Text style={[styles.message, { color: colors.onSurfaceVariant }]}>{message}</Text>
 
           {actionText && (
             <TouchableOpacity
-              style={styles.actionButton}
+              style={[
+                styles.actionButton,
+                { backgroundColor: isDark ? colors.surfaceMuted : '#FFFFFF' },
+              ]}
               onPress={onActionPress}
               activeOpacity={0.8}
             >
-              <Text style={styles.actionButtonText}>{actionText}</Text>
+              <Text style={[styles.actionButtonText, { color: colors.primary }]}>{actionText}</Text>
               <MaterialIcons name="arrow-forward" size={16} color={colors.primary} />
             </TouchableOpacity>
           )}
         </View>
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 

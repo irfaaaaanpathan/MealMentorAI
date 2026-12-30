@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import GlassSurface from './GlassSurface';
+import { useTheme } from '../context/ThemeContext';
 import { typography } from '../theme/typography';
 
 export default function MealCard({
@@ -12,43 +13,40 @@ export default function MealCard({
   imageUrl,
   onPress,
 }) {
+  const { colors } = useTheme();
+
   return (
-    <TouchableOpacity
-      style={styles.card}
-      onPress={onPress}
-      activeOpacity={0.75}
-    >
-      <View style={styles.imageContainer}>
-        {imageUrl ? (
-          <Image
-            source={{ uri: imageUrl }}
-            style={styles.image}
-          />
-        ) : (
-          <View style={styles.imagePlaceholder}>
-            <MaterialIcons name="restaurant" size={24} color={colors.primary} />
-          </View>
-        )}
-      </View>
-
-      <View style={styles.infoContainer}>
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
-        <View style={styles.metaRow}>
-          <View style={styles.typeBadge}>
-            <Text style={styles.typeText}>{mealType}</Text>
-          </View>
-          <Text style={styles.timeText}>{time}</Text>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.75}>
+      <GlassSurface borderRadius={18} interactive style={styles.card}>
+        <View style={[styles.imageContainer, { backgroundColor: colors.surfaceContainerLow }]}>
+          {imageUrl ? (
+            <Image source={{ uri: imageUrl }} style={styles.image} />
+          ) : (
+            <View style={[styles.imagePlaceholder, { backgroundColor: colors.mintLight }]}>
+              <MaterialIcons name="restaurant" size={24} color={colors.primary} />
+            </View>
+          )}
         </View>
-      </View>
 
-      <View style={styles.calorieContainer}>
-        <Text style={styles.calorieValue}>{calories}</Text>
-        <Text style={styles.calorieUnit}>kcal</Text>
-      </View>
+        <View style={styles.infoContainer}>
+          <Text style={[styles.title, { color: colors.onSurface }]} numberOfLines={1}>
+            {title}
+          </Text>
+          <View style={styles.metaRow}>
+            <View style={[styles.typeBadge, { backgroundColor: colors.surfaceContainerLow }]}>
+              <Text style={[styles.typeText, { color: colors.primary }]}>{mealType}</Text>
+            </View>
+            <Text style={[styles.timeText, { color: colors.onSurfaceVariant }]}>{time}</Text>
+          </View>
+        </View>
 
-      <MaterialIcons name="chevron-right" size={20} color={colors.textMuted} style={styles.chevron} />
+        <View style={styles.calorieContainer}>
+          <Text style={[styles.calorieValue, { color: colors.primary }]}>{calories}</Text>
+          <Text style={[styles.calorieUnit, { color: colors.onSurfaceVariant }]}>kcal</Text>
+        </View>
+
+        <MaterialIcons name="chevron-right" size={20} color={colors.textMuted} style={styles.chevron} />
+      </GlassSurface>
     </TouchableOpacity>
   );
 }
